@@ -133,6 +133,13 @@ var _alarm_sources: Array = []  # Derived species indices and perceived threat s
 var use_home_cover_witness := true  # Implementation comparison switch; no saved state.
 var _home_cover_step := false
 var _home_cover_witnesses := {}
+var use_native_queries := true:
+	set(value):
+		use_native_queries = value
+		if land != null and plants != null:
+			_rebuild_bins()
+var _query_kernel = ClassDB.instantiate(&"ForestAnimalQueriesNative")
+var _query_plant_traits := {}
 
 
 func _init(
@@ -736,6 +743,16 @@ func _founder_center(
 	return best
 
 
+func _refresh_query_traits() -> void:
+	# Species resources remain fixed while the coupled worker owns this step.
+	var edible := PackedFloat64Array()
+	var height := PackedFloat64Array()
+	for definition in land.settings.plants:
+		edible.append(definition.edible_fraction)
+		height.append(definition.reference_height_m)
+	_query_plant_traits = {"edible": edible, "height": height}
+
+
 func _rebuild_bins() -> void:
 	_insect_index_active = false
 	species_members.clear()
@@ -753,9 +770,14 @@ func _rebuild_bins() -> void:
 				threats.append(target)
 		if not threats.is_empty():
 			_alarm_sources.append({"species": s, "threats": threats})
+	_bin_width = ceili(land.settings.extent / BIN_M)
+	if use_native_queries:
+		_refresh_query_traits()
+		var built: bool = _query_kernel.rebuild(plants.positions, plants.alive, land.settings.extent, BIN_M)
+		assert(built)
+		return
 	# The bounded world has dense cell indices. Keep only heads and stable-ID
 	# links, avoiding a hash lookup and an empty Array for every visited bin.
-	_bin_width = ceili(land.settings.extent / BIN_M)
 	_bin_heads.resize(_bin_width * _bin_width)
 	_bin_heads.fill(-1)
 	_bin_next.resize(plants.positions.size())
@@ -774,6 +796,8 @@ func _bin(point: Vector3) -> Vector2i:
 
 
 func _nearby(point: Vector3, radius: float) -> Array:
+	if use_native_queries:
+		return _query_kernel.nearby(point, radius, plants.positions)
 	var result := []
 	var center := _bin(point)
 	var count := ceili(radius / BIN_M)
@@ -1048,39 +1072,59 @@ func _act(id: int, dt: float, event_time: float) -> void:
 		return
 	var target := -1
 	var score := INF
-	for plant_id in _nearby(positions[id], definition.sense_radius_m):
-		decision_checks += 1
-		if not plants.alive[plant_id]:
-			continue
-		if hungry and _remembered_empty(id, "plant", plant_id, event_time):
-			continue
-		var plant_trait: ForestPlantDefinition = land.settings.plants[plants.species[plant_id]]
-		if hungry and not _edible(plant_id, definition):
-			continue
-		if (
-			not hungry
-			and (
-				plant_trait.reference_height_m * plants.size[plant_id]
-				< definition.cover_minimum_height_m
-			)
-		):
-			continue
-		var distance: float = positions[id].distance_to(plants.positions[plant_id])
-		if plants.positions[plant_id].distance_to(home_positions[id]) > definition.home_range_m:
-			continue
-		if (
-			danger_until_s[id] > event_time
-			and (
-				plants.positions[plant_id].distance_to(danger_positions[id])
-				< definition.sense_radius_m
-			)
-		):
-			distance += definition.sense_radius_m
-		if food_memories[id] == plant_id:
-			distance *= .75
-		if distance < score and _dry(plants.positions[plant_id], definition):
-			target = plant_id
-			score = distance
+	if use_native_queries:
+		if not _home_cover_step:
+			_refresh_query_traits()
+		var selected: Dictionary = _query_kernel.select_target(
+			plants.positions,
+			{"species": plants.species, "alive": plants.alive, "size": plants.size,
+			"biomass_c": plants.biomass_c, "fruit_c": plants.fruit_c}, _query_plant_traits,
+			{"point": positions[id], "home": home_positions[id], "danger": danger_positions[id],
+			"sense": definition.sense_radius_m, "home_range": definition.home_range_m,
+			"flood": definition.flood_depth_m, "minimum_food": definition.minimum_edible_carbon_kg,
+			"cover": definition.cover_minimum_height_m, "time": event_time, "hungry": hungry,
+			"fruit_diet": definition.fruit_diet, "vegetation_fallback": definition.vegetation_fallback,
+			"danger_active": danger_until_s[id] > event_time, "food_memory": food_memories[id],
+			"memories": known_food_sites[id]}, water.depth, water.resolution, water.cell_size
+		)
+		assert(not selected.is_empty())
+		target = selected.target
+		score = selected.score
+		decision_checks += int(selected.checks)
+	else:
+		for plant_id in _nearby(positions[id], definition.sense_radius_m):
+			decision_checks += 1
+			if not plants.alive[plant_id]:
+				continue
+			if hungry and _remembered_empty(id, "plant", plant_id, event_time):
+				continue
+			var plant_trait: ForestPlantDefinition = land.settings.plants[plants.species[plant_id]]
+			if hungry and not _edible(plant_id, definition):
+				continue
+			if (
+				not hungry
+				and (
+					plant_trait.reference_height_m * plants.size[plant_id]
+					< definition.cover_minimum_height_m
+				)
+			):
+				continue
+			var distance: float = positions[id].distance_to(plants.positions[plant_id])
+			if plants.positions[plant_id].distance_to(home_positions[id]) > definition.home_range_m:
+				continue
+			if (
+				danger_until_s[id] > event_time
+				and (
+					plants.positions[plant_id].distance_to(danger_positions[id])
+					< definition.sense_radius_m
+				)
+			):
+				distance += definition.sense_radius_m
+			if food_memories[id] == plant_id:
+				distance *= .75
+			if distance < score and _dry(plants.positions[plant_id], definition):
+				target = plant_id
+				score = distance
 	targets[id] = target
 	if target >= 0 and score <= definition.bite_reach_m:
 		if hungry:
@@ -1289,67 +1333,82 @@ func _move(
 	id: int, direction: Vector3, maximum_distance: float, danger := Vector3(INF, INF, INF)
 ) -> bool:
 	var definition: ForestAnimalDefinition = definitions[species[id]]
-	var escaping := danger.is_finite()
-	if not escaping:
-		direction = _trail_direction(id, direction, maximum_distance)
 	var best := positions[id]
 	var best_swimming := false
-	var best_score := positions[id].distance_squared_to(danger) if escaping else -INF
-	for angle in [0.0, .785398, -.785398, 1.570796, -1.570796, 2.356194, -2.356194, PI]:
-		var candidate := positions[id] + direction.rotated(Vector3.UP, angle) * maximum_distance
-		if (
-			candidate.x <= 0
-			or candidate.z <= 0
-			or candidate.x >= land.settings.extent
-			or candidate.z >= land.settings.extent
-		):
-			continue
-		if not escaping and candidate.distance_to(home_positions[id]) > definition.home_range_m:
+	if use_native_queries:
+		var selected: Dictionary = _query_kernel.movement(
+			{"point": positions[id], "home": home_positions[id], "direction": direction, "danger": danger,
+			"extent": land.settings.extent, "distance": maximum_distance, "flight": definition.flight_height_m,
+			"trail_preference": definition.trail_preference, "drag": definition.offtrail_drag,
+			"flood": definition.flood_depth_m, "home_range": definition.home_range_m,
+			"swim_fraction": definition.swim_speed_fraction, "slope": definition.max_slope,
+			"habitat": habitat != null, "can_swim": definition.can_swim}, water.depth,
+			habitat.traffic if habitat != null else PackedFloat64Array(), water.resolution,
+			water.cell_size, Callable(land, "height_at")
+		)
+		assert(not selected.is_empty())
+		best = selected.point
+		best_swimming = selected.swimming
+	else:
+		var escaping := danger.is_finite()
+		if not escaping:
+			direction = _trail_direction(id, direction, maximum_distance)
+		var best_score := positions[id].distance_squared_to(danger) if escaping else -INF
+		for angle in [0.0, .785398, -.785398, 1.570796, -1.570796, 2.356194, -2.356194, PI]:
+			var candidate := positions[id] + direction.rotated(Vector3.UP, angle) * maximum_distance
 			if (
-				candidate.distance_to(home_positions[id])
-				> positions[id].distance_to(home_positions[id])
+				candidate.x <= 0
+				or candidate.z <= 0
+				or candidate.x >= land.settings.extent
+				or candidate.z >= land.settings.extent
 			):
 				continue
-		var wet := (
-			not _dry(candidate, definition)
-			or not _dry(positions[id].lerp(candidate, .5), definition)
-		)
-		var swimming := definition.can_swim and definition.flight_height_m <= 0 and wet
-		if swimming:
-			candidate = (
-				positions[id]
-				+ (
-					direction.rotated(Vector3.UP, angle)
-					* maximum_distance
-					* definition.swim_speed_fraction
-				)
-			)
-		elif definition.flight_height_m <= 0:
-			var effort := _ground_effort(positions[id].lerp(candidate, .5), definition)
-			candidate = positions[id].lerp(candidate, 1.0 / effort)
-		candidate.y = land.height_at(candidate.x, candidate.z)
-		if (
-			definition.flight_height_m <= 0
-			and not swimming
-			and absf(candidate.y - positions[id].y) > maximum_distance * definition.max_slope
-		):
-			continue
-		if (
-			definition.flight_height_m <= 0
-			and not definition.can_swim
-			and (
+			if not escaping and candidate.distance_to(home_positions[id]) > definition.home_range_m:
+				if (
+					candidate.distance_to(home_positions[id])
+					> positions[id].distance_to(home_positions[id])
+				):
+					continue
+			var wet := (
 				not _dry(candidate, definition)
 				or not _dry(positions[id].lerp(candidate, .5), definition)
 			)
-		):
-			continue
-		var score := candidate.distance_squared_to(danger) if escaping else 0.0
-		if score > best_score:
-			best = candidate
-			best_score = score
-			best_swimming = swimming
-		if not escaping:
-			break
+			var swimming := definition.can_swim and definition.flight_height_m <= 0 and wet
+			if swimming:
+				candidate = (
+					positions[id]
+					+ (
+						direction.rotated(Vector3.UP, angle)
+						* maximum_distance
+						* definition.swim_speed_fraction
+					)
+				)
+			elif definition.flight_height_m <= 0:
+				var effort := _ground_effort(positions[id].lerp(candidate, .5), definition)
+				candidate = positions[id].lerp(candidate, 1.0 / effort)
+			candidate.y = land.height_at(candidate.x, candidate.z)
+			if (
+				definition.flight_height_m <= 0
+				and not swimming
+				and absf(candidate.y - positions[id].y) > maximum_distance * definition.max_slope
+			):
+				continue
+			if (
+				definition.flight_height_m <= 0
+				and not definition.can_swim
+				and (
+					not _dry(candidate, definition)
+					or not _dry(positions[id].lerp(candidate, .5), definition)
+				)
+			):
+				continue
+			var score := candidate.distance_squared_to(danger) if escaping else 0.0
+			if score > best_score:
+				best = candidate
+				best_score = score
+				best_swimming = swimming
+			if not escaping:
+				break
 	var offset := best - positions[id]
 	var distance := Vector2(offset.x, offset.z).length()
 	if distance <= 0:
@@ -2420,6 +2479,12 @@ func needs_weather_shelter(id: int) -> bool:
 	if habitat == null:
 		return false
 	var d: ForestAnimalDefinition = definitions[species[id]]
+	if use_native_queries:
+		var local: PackedFloat64Array = habitat.weather_clouds.native.behavior_at(
+			habitat.weather, positions[id], land.settings.extent
+		)
+		if local.size() == 2:
+			return local[0] > d.shelter_wind_m_s or local[1] > d.shelter_rain_fraction
 	var local: Dictionary = habitat.climate_at(positions[id])
 	return (
 		local.get("wind_m_s", 0.0) > d.shelter_wind_m_s

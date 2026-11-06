@@ -198,6 +198,7 @@ public:
 #include "fungi_extension.hpp"
 #include "plant_light_extension.hpp"
 #include "plant_physiology_extension.hpp"
+#include "animal_queries_extension.hpp"
 #include "weather_extension.hpp"
 void initialize_forest_hydro(ModuleInitializationLevel level) {
     if(level==MODULE_INITIALIZATION_LEVEL_SCENE) {
@@ -206,6 +207,7 @@ void initialize_forest_hydro(ModuleInitializationLevel level) {
         GDREGISTER_CLASS(ForestFungiNative);
         GDREGISTER_CLASS(ForestPlantLightNative);
         GDREGISTER_CLASS(ForestPlantPhysiologyNative);
+        GDREGISTER_CLASS(ForestAnimalQueriesNative);
         GDREGISTER_CLASS(ForestWeatherFieldNative);
     }
 }

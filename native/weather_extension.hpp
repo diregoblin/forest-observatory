@@ -10,6 +10,7 @@ protected:
         ClassDB::bind_method(D_METHOD("configure","size","span_m","density"),&ForestWeatherFieldNative::configure);
         ClassDB::bind_method(D_METHOD("sample_grid","resolution","extent_m","offset_m","cover","potential_m_s","uniform_liquid_m_s"),&ForestWeatherFieldNative::sample_grid,DEFVAL(0.0));
         ClassDB::bind_method(D_METHOD("sample_density","x","z","extent_m","offset_m"),&ForestWeatherFieldNative::sample_density);
+        ClassDB::bind_method(D_METHOD("behavior_at","climate","point","extent_m"),&ForestWeatherFieldNative::behavior_at);
         ClassDB::bind_method(D_METHOD("sample_spatial_grid","resolution","extent_m","offset_m","coarse_n","cover","potential_m_s","temperature_c","uniform_liquid_m_s"),&ForestWeatherFieldNative::sample_spatial_grid);
     }
 public:
@@ -18,6 +19,43 @@ public:
     }
     double sample_density(double x,double z,double extent,const Vector2 &offset) const {
         return field.sample(x,z,extent,offset.x,offset.y);
+    }
+    PackedFloat64Array behavior_at(const Dictionary &climate, const Vector3 &point, double extent) const {
+        PackedFloat64Array result;
+        if (!climate.has("front_extent_m") || field.n == 0 || !point.is_finite() || !std::isfinite(extent) || extent <= 0) return result;
+        const int first = climate.get("front_first", -1), last = climate.get("front_last", -1);
+        const double front_extent = climate.get("front_extent_m", 0.0), speed = climate.get("front_speed_m_s", 0.0);
+        const double time = climate.get("weather_time_s", 0.0), temperature = climate.get("front_temperature_c", 0.0);
+        const Vector2 offset = climate.get("cloud_offset_m", Vector2());
+        if (first < 0 || last < first || last - first > 1024 || !std::isfinite(front_extent) || front_extent <= 0 ||
+                !std::isfinite(speed) || speed <= 0 || !std::isfinite(time) || !std::isfinite(temperature) || !offset.is_finite()) return result;
+        auto key = [](int i, const char *suffix) { return String("front_") + String::num_int64(i) + suffix; };
+        auto direction = [](int i) { return Vector2::from_angle(real_t(.4 + i * .71)); };
+        std::vector<Vector2> cr, wt;
+        for (int i = first; i <= last; ++i) {
+            const String ck = key(i, "_cloud_rain"), wk = key(i, "_wind_temp");
+            if (!climate.has(ck) || !climate.has(wk) || climate[ck].get_type() != Variant::VECTOR2 || climate[wk].get_type() != Variant::VECTOR2) return result;
+            const Vector2 c = climate[ck], w = climate[wk];
+            if (!c.is_finite() || !w.is_finite()) return result;
+            cr.push_back(c); wt.push_back(w);
+        }
+        Vector2 cloud_rain = cr[0], wind_temp = wt[0];
+        Vector2 wind = direction(first) * wind_temp.x;
+        for (int i = first; i < last; ++i) {
+            const double lag = (Vector2(point.x, point.z) - Vector2(1, 1) * real_t(front_extent) * real_t(.5)).dot(direction(i + 1)) / speed;
+            const double phase = forest::CloudField::smooth(.12, .82, (time - lag - i * 85.0) / 85.0);
+            cloud_rain = cloud_rain.lerp(cr[i + 1 - first], real_t(phase));
+            wind_temp = wind_temp.lerp(wt[i + 1 - first], real_t(phase));
+            wind = wind.lerp(direction(i + 1) * wt[i + 1 - first].x, real_t(phase));
+        }
+        const int forced = climate.get("front_forced", -1);
+        const double until = climate.get("front_forced_until_s", 0.0);
+        if (forced >= 0 && time < until) cloud_rain = forced == 1 ? Vector2(.96, 1) : Vector2(.16, 0);
+        const double threshold = .69 - .32 * double(cloud_rain.x);
+        double rain = temperature + wind_temp.y > 0 ? double(cloud_rain.y) : 0.0;
+        rain *= forest::CloudField::smooth(threshold + .10, threshold + .24, field.sample(point.x, point.z, extent, offset.x, offset.y));
+        result.append(double(wind.length())); result.append(rain);
+        return result;
     }
     Dictionary sample_grid(int resolution,double extent,const Vector2 &offset,double cover,
                            double potential,double uniform_liquid) const {

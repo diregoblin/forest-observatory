@@ -28,14 +28,6 @@ class Food:
 		return Vector3(biomass_c[0], biomass_n[0], biomass_p[0])
 
 
-class Water:
-	extends RefCounted
-	var depth := PackedFloat64Array([0])
-
-	func index_at(_x: float, _z: float) -> int:
-		return 0
-
-
 class Soil:
 	extends RefCounted
 	var elements := Vector3.ZERO
@@ -53,6 +45,11 @@ func chamber(food := true, flooding := false, extra_species := false) -> Diction
 	edible.edible_fraction = .5
 	edible.reference_height_m = 2
 	settings.plants = [edible]
+	settings.water_resolution = 16
+	settings.headwater_length = settings.extent
+	settings.headwater_width = settings.extent
+	settings.headwater_m3_s = 0
+	settings.spring_enabled = false
 	var land := ForestLandscape.new(settings)
 	var plants := Food.new()
 	var center := settings.fungi_plot_centers[0] * settings.extent
@@ -63,14 +60,17 @@ func chamber(food := true, flooding := false, extra_species := false) -> Diction
 		plants.biomass_c[0] = 0
 		plants.biomass_n[0] = 0
 		plants.biomass_p[0] = 0
-	var water := Water.new()
-	water.depth[0] = 1 if flooding else 0
+	var water := ForestWatershed.new(land)
+	var depths := PackedFloat64Array()
+	depths.resize(water.depth.size())
+	depths.fill(1 if flooding else 0)
+	_set_water_depth(water, depths)
 	var soil := Soil.new()
 	var solo: ForestAnimalDefinition = HARE.duplicate(true)
 	solo.initial_count = 1
 	solo.initial_elements = Vector3(1.2, .12, .012)
 	solo.reproduction_enabled = false
-	solo.sleep_duration_h = 0  # This legacy chamber isolates feeding/routines, not solar sleep.
+	solo.sleep_duration_h = 0  # Isolate feeding/routines; solar sleep has a separate assay.
 	var definitions: Array = [solo]
 	if extra_species:
 		var other: ForestAnimalDefinition = solo.duplicate(true)
@@ -78,6 +78,18 @@ func chamber(food := true, flooding := false, extra_species := false) -> Diction
 		definitions.append(other)
 	var animals := ForestAnimals.new(land, plants, water, soil, definitions)
 	return {"animals": animals, "plants": plants, "water": water, "soil": soil}
+
+
+func _set_water_depth(water: ForestWatershed, depths: PackedFloat64Array) -> void:
+	assert(depths.size() == water.depth.size())
+	var state: Dictionary = water.native.snapshot()
+	var change := 0.0
+	for k in depths.size():
+		change += depths[k] - state.depth[k]
+	state.depth = depths
+	state.initial_m3 += change * water.cell_area
+	assert(water.native.restore(state))
+	water.sync_fields()
 
 
 func total(world: Dictionary) -> Vector3:
@@ -206,7 +218,7 @@ func _run() -> void:
 		"leaves_stocked_food_explores_surveys_and_rests": true,
 		"reproduction_implemented": true,
 		"boundary":
-		"Controlled food/soil/water doubles; scenario metabolism and movement, not validated physiology"
+		"Controlled food/soil pools and a real water grid; scenario metabolism and movement"
 	}
 	DirAccess.make_dir_recursive_absolute("res://artifacts")
 	var file := FileAccess.open("res://artifacts/animals-check.json", FileAccess.WRITE)

@@ -1,16 +1,6 @@
 extends "res://tools/check_population.gd"
 
 
-class FloodedExit:
-	extends RefCounted
-	var depth := PackedFloat64Array([0, 1])
-	var center := Vector3.ZERO
-
-	func index_at(x: float, z: float) -> int:
-		# Straight away from the predator is flooded; oblique exits remain dry.
-		return 1 if x < center.x - .1 and absf(z - center.z) < .1 else 0
-
-
 func sleeper(hour: float) -> Dictionary:
 	var w := chamber()
 	w.animals.land.settings.start_hour = hour
@@ -162,17 +152,21 @@ func _run() -> void:
 	var detour := population(true, true)
 	detour.animals.definitions[0].movement_m_biological_s = .00015
 	detour.animals.definitions[0].max_slope = 100  # Isolate the water obstacle, not terrain slope.
-	var obstacle := FloodedExit.new()
-	obstacle.center = detour.animals.positions[0]
-	detour.animals.water = obstacle
-	detour.animals.positions[2] = obstacle.center + Vector3(8, 0, 0)
-	var away_before: float = obstacle.center.distance_to(detour.animals.positions[2])
+	# Place prey just outside a flooded cell's corner. A straight escape enters
+	# that cell; the oblique route crosses into its dry neighbour.
+	var dx: float = detour.water.cell_size
+	var center := Vector3(8 * dx + .02, 0, 8 * dx - .02)
+	center.y = detour.animals.land.height_at(center.x, center.z)
+	detour.animals.positions[0] = center
+	var depths: PackedFloat64Array = detour.water.depth.duplicate()
+	depths[7 * detour.water.resolution + 7] = 1
+	_set_water_depth(detour.water, depths)
+	detour.animals.positions[2] = center + Vector3(8, 0, 0)
+	var away_before: float = center.distance_to(detour.animals.positions[2])
 	detour.animals.step(900)
-	assert(absf(detour.animals.positions[0].z - obstacle.center.z) > .1)
-	assert(
-		detour.animals.positions[0].distance_to(detour.animals.danger_positions[0]) > away_before
-	)
-	assert(obstacle.index_at(detour.animals.positions[0].x, detour.animals.positions[0].z) == 0)
+	assert(absf(detour.animals.positions[0].z - center.z) > .1)
+	assert(detour.animals.positions[0].distance_to(detour.animals.danger_positions[0]) > away_before)
+	assert(detour.water.depth[detour.water.index_at(detour.animals.positions[0].x, detour.animals.positions[0].z)] == 0)
 	var visible_run := population(true, true)
 	visible_run.animals.definitions[0].movement_m_biological_s = .00015
 	visible_run.animals.positions[0] = visible_run.plants.positions[0]

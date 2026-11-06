@@ -143,6 +143,24 @@ cross-platform bitwise equivalence has not been established. See
 [the verification and timing report](../verification/2026-11-06-native-physiology.md)
 and `tools/check_native_plant_physiology.gd`.
 
+## Animal queries and movement (2026-11-06)
+
+`ForestAnimalQueriesNative` supplies ordered plant-neighbour queries, live
+food/cover target selection and movement geometry. The animal model keeps
+decision order, finite resource transactions, movement accounting and C/N/P
+ownership. Query inputs read current plant state, water depth and trail traffic.
+`ForestWeatherFieldNative.behavior_at` supplies local wind and rain for shelter
+decisions using the existing cloud field.
+
+`ForestAnimals.use_native_queries = false` selects the retained GDScript
+reference and rebuilds its derived spatial index. The switch is excluded from
+saves. Species traits refresh each step. Engine vector precision, candidate
+order and scalar operation order match the reference on the checked build.
+
+See [the animal verification and paired timing report](../verification/2026-11-06-native-animal-queries.md)
+and `tools/check_native_animal_queries.gd`. The animal test fixtures use the
+current `ForestWatershed` grid contract.
+
 ## Verification and remaining limits
 
 `hydro_checks` uses failure checks that remain active in Release builds. Controls
