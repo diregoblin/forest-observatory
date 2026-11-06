@@ -257,6 +257,8 @@ func _append(which: int, position: Vector3, scale: float, age: float, carbon := 
 var step_profile_usec := {}
 var _light_kernel := ForestPlantLightNative.new()
 var use_native_light := true  # Reference switch for checks, not a different model.
+var use_native_physiology := true
+var _physiology_kernel = ClassDB.instantiate(&"ForestPlantPhysiologyNative")
 
 
 func step(dt: float, water: ForestWatershed, water_dt := -1.0, forcing: Dictionary = {}) -> void:
@@ -271,12 +273,20 @@ func step(dt: float, water: ForestWatershed, water_dt := -1.0, forcing: Dictiona
 	var local_fields := ForestWeatherFront.grid(climate, land.settings.extent)
 	var local_evaporation := PackedFloat64Array()
 	var local_growth := PackedFloat64Array()
-	for point in positions:
-		var p := Vector2(point.x, point.z)
-		local_evaporation.append(
-			ForestWeatherFront.value(local_fields.evaporation, p, land.settings.extent)
+	if use_native_physiology:
+		var sampled: Dictionary = _physiology_kernel.forcing(
+			positions, local_fields.evaporation, local_fields.growth, land.settings.extent
 		)
-		local_growth.append(ForestWeatherFront.value(local_fields.growth, p, land.settings.extent))
+		assert(not sampled.is_empty())
+		local_evaporation = sampled.evaporation
+		local_growth = sampled.growth
+	else:
+		for point in positions:
+			var p := Vector2(point.x, point.z)
+			local_evaporation.append(
+				ForestWeatherFront.value(local_fields.evaporation, p, land.settings.extent)
+			)
+			local_growth.append(ForestWeatherFront.value(local_fields.growth, p, land.settings.extent))
 	var profile := {}
 	var mark := Time.get_ticks_usec()
 	_windfall(dt, climate, water_dt)
@@ -308,6 +318,7 @@ func step(dt: float, water: ForestWatershed, water_dt := -1.0, forcing: Dictiona
 				* .08
 			)
 		)
+	var native_traits := _physiology_traits(climate) if use_native_physiology else []
 	_decay_dead(dt, climate, water)
 	profile.phenology_dead = Time.get_ticks_usec() - mark
 	mark = Time.get_ticks_usec()
@@ -319,18 +330,26 @@ func step(dt: float, water: ForestWatershed, water_dt := -1.0, forcing: Dictiona
 	_update_light()
 	profile.light = Time.get_ticks_usec() - mark
 	mark = Time.get_ticks_usec()
-	for i in count:
-		if alive[i]:
-			var d: ForestPlantDefinition = land.settings.plants[species[i]]
-			var area := PI * pow(d.crown_radius_m * size[i], 2)
-			demand[root_cells[i]] += (
-				d.transpiration_m_s
-				* leaves[species[i]]
-				* local_evaporation[i]
-				* area
-				* water_dt
-				/ water.cell_area
-			)
+	if use_native_physiology:
+		demand = _physiology_kernel.transpiration(
+			_physiology_state(), native_traits,
+			{"cells": demand.size(), "water_dt": water_dt, "cell_area": water.cell_area,
+			"local_evaporation": local_evaporation, "leaves": leaves}
+		)
+		assert(demand.size() == water.resolution * water.resolution)
+	else:
+		for i in count:
+			if alive[i]:
+				var d: ForestPlantDefinition = land.settings.plants[species[i]]
+				var area := PI * pow(d.crown_radius_m * size[i], 2)
+				demand[root_cells[i]] += (
+					d.transpiration_m_s
+					* leaves[species[i]]
+					* local_evaporation[i]
+					* area
+					* water_dt
+					/ water.cell_area
+				)
 	var supplied: PackedFloat64Array = water.native.withdraw_roots(demand)
 	assert(supplied.size() == demand.size())
 	for value in supplied:
@@ -343,57 +362,74 @@ func step(dt: float, water: ForestWatershed, water_dt := -1.0, forcing: Dictiona
 	growth_c.resize(count)
 	nutrient_n.resize(count)
 	nutrient_p.resize(count)
-	for i in count:
-		if not alive[i]:
-			continue
-		var d: ForestPlantDefinition = land.settings.plants[species[i]]
-		var cell := root_cells[i]
-		var ratio := clampf(supplied[cell] / demand[cell], 0, 1) if demand[cell] > 0 else 1.0
-		if water_dt == 0 and d.transpiration_m_s * leaves[species[i]] * local_evaporation[i] > 0:
-			ratio = last_supply[i]
-		last_supply[i] = ratio
-		var flood := clampf(water.depth[cell] / d.flood_depth_m - 1.0, 0, 1)
-		var target_stress := maxf(1.0 - ratio, flood)
-		var days := d.stress_days if target_stress > stress[i] else d.recovery_days
-		stress[i] = (
-			target_stress + (stress[i] - target_stress) * exp(-dt / (days * ForestClimate.DAY_S))
+	if use_native_physiology:
+		var result: Dictionary = _physiology_kernel.growth(
+			_physiology_state(), native_traits,
+			{"dt": dt, "water_dt": water_dt, "demand": demand, "supplied": supplied,
+			"depth": water.depth, "leaves": leaves, "local_evaporation": local_evaporation,
+			"local_growth": local_growth, "seasonal_death": seasonal_death}
 		)
-		age_years[i] += dt / ForestClimate.YEAR_S
-		var lifespan := minf(
-			d.lifespan_years,
-			(
-				1.0
-				if d.life_cycle == &"annual"
-				else (2.0 if d.life_cycle == &"biennial" else d.lifespan_years)
+		assert(not result.is_empty())
+		last_supply = result.last_supply
+		stress = result.stress
+		age_years = result.age_years
+		growth_c = result.growth_c
+		nutrient_n = result.nitrogen
+		nutrient_p = result.phosphorus
+		for id in result.deaths:
+			_die(id)
+	else:
+		for i in count:
+			if not alive[i]:
+				continue
+			var d: ForestPlantDefinition = land.settings.plants[species[i]]
+			var cell := root_cells[i]
+			var ratio := clampf(supplied[cell] / demand[cell], 0, 1) if demand[cell] > 0 else 1.0
+			if water_dt == 0 and d.transpiration_m_s * leaves[species[i]] * local_evaporation[i] > 0:
+				ratio = last_supply[i]
+			last_supply[i] = ratio
+			var flood := clampf(water.depth[cell] / d.flood_depth_m - 1.0, 0, 1)
+			var target_stress := maxf(1.0 - ratio, flood)
+			var days := d.stress_days if target_stress > stress[i] else d.recovery_days
+			stress[i] = (
+				target_stress + (stress[i] - target_stress) * exp(-dt / (days * ForestClimate.DAY_S))
 			)
-		)
-		if stress[i] >= d.lethal_stress or age_years[i] >= lifespan or seasonal_death[species[i]]:
-			_die(i)
-			continue
-		var growth: float = local_growth[i] * leaves[species[i]]
-		growth *= (
-			ratio
-			* (1.0 - stress[i])
-			* clampf((light[i] - d.minimum_light) / (1.0 - d.minimum_light), 0, 1)
-		)
-		var ceiling := d.max_height_m / d.reference_height_m
-		var next_size := minf(
-			ceiling,
-			(
-				size[i]
-				+ (
-					d.height_growth_m_year
-					/ d.reference_height_m
-					* growth
-					* dt
-					/ ForestClimate.YEAR_S
-					* maxf(0, 1 - size[i] / ceiling)
+			age_years[i] += dt / ForestClimate.YEAR_S
+			var lifespan := minf(
+				d.lifespan_years,
+				(
+					1.0
+					if d.life_cycle == &"annual"
+					else (2.0 if d.life_cycle == &"biennial" else d.lifespan_years)
 				)
 			)
-		)
-		growth_c[i] = maxf(0, d.biomass_kg_c * pow(next_size, 3) - biomass_c[i])
-		nutrient_n[i] = growth_c[i] / d.cn_ratio
-		nutrient_p[i] = growth_c[i] / d.cp_ratio
+			if stress[i] >= d.lethal_stress or age_years[i] >= lifespan or seasonal_death[species[i]]:
+				_die(i)
+				continue
+			var growth: float = local_growth[i] * leaves[species[i]]
+			growth *= (
+				ratio
+				* (1.0 - stress[i])
+				* clampf((light[i] - d.minimum_light) / (1.0 - d.minimum_light), 0, 1)
+			)
+			var ceiling := d.max_height_m / d.reference_height_m
+			var next_size := minf(
+				ceiling,
+				(
+					size[i]
+					+ (
+						d.height_growth_m_year
+						/ d.reference_height_m
+						* growth
+						* dt
+						/ ForestClimate.YEAR_S
+						* maxf(0, 1 - size[i] / ceiling)
+					)
+				)
+			)
+			growth_c[i] = maxf(0, d.biomass_kg_c * pow(next_size, 3) - biomass_c[i])
+			nutrient_n[i] = growth_c[i] / d.cn_ratio
+			nutrient_p[i] = growth_c[i] / d.cp_ratio
 	profile.growth_requests = Time.get_ticks_usec() - mark
 	mark = Time.get_ticks_usec()
 	# All plant species in the same cell request together. Sorting identities does
@@ -403,73 +439,87 @@ func step(dt: float, water: ForestWatershed, water_dt := -1.0, forcing: Dictiona
 		uptake = soil.withdraw_nutrients(positions, nutrient_n, nutrient_p)
 	profile.nutrient_uptake = Time.get_ticks_usec() - mark
 	mark = Time.get_ticks_usec()
-	for i in count:
-		if not alive[i]:
-			continue
-		var d: ForestPlantDefinition = land.settings.plants[species[i]]
-		var n: float = uptake.nitrogen[i]
-		var p: float = uptake.phosphorus[i]
-		if (
-			mycorrhiza != null
-			and d.mycorrhiza_type == &"ecto"
-			and (n < nutrient_n[i] or p < nutrient_p[i])
-		):
-			var exchange := mycorrhiza.trade(
-				positions[i],
-				maxf(0, nutrient_n[i] - n),
-				maxf(0, nutrient_p[i] - p),
-				minf(biomass_c[i] * .001, growth_c[i] * .2)
-			)
-			biomass_c[i] -= exchange[0]
-			exported_kg_c += exchange[0]
-			n += exchange[1]
-			p += exchange[2]
-		var gained := minf(growth_c[i], minf(n * d.cn_ratio, p * d.cp_ratio))
-		var used_n := gained / d.cn_ratio
-		var used_p := gained / d.cp_ratio
-		if soil != null and (n > used_n or p > used_p):
-			soil.deposit_elements(positions[i], 0, maxf(0, n - used_n), maxf(0, p - used_p), false)
-		elif soil == null:
-			implicit_nutrient_n_kg += used_n
-			implicit_nutrient_p_kg += used_p
-		soil_uptake_n_kg += used_n
-		soil_uptake_p_kg += used_p
-		biomass_c[i] += gained
-		biomass_n[i] += used_n
-		biomass_p[i] += used_p
-		photosynthesized_kg_c += gained
-		last_nutrient[i] = gained / growth_c[i] if growth_c[i] > 0 else 1.0
-		var before_size := size[i]
-		size[i] = pow(maxf(0, biomass_c[i] / d.biomass_kg_c), 1.0 / 3)
-		if growth_c[i] == 0:
-			size[i] = before_size  # Exact no-growth/null behavior and unchanged view.
-		if age_years[i] >= d.mature_age_years and climate.growth > 0 and last_supply[i] > 0:
-			var fraction := reproduction[species[i]]
-			if d.fruit_bearing:
-				var flowering := flower_fraction(d, climate.day)
-				var pollination: float = (
-					habitat.pollination_at(positions[i])
-					if habitat != null and d.insect_pollinated
-					else 1.0
-				)
-				fraction *= flowering * pollination
-			var c := biomass_c[i] * fraction
-			biomass_c[i] -= c
-			biomass_n[i] -= c / d.cn_ratio
-			biomass_p[i] -= c / d.cp_ratio
-			seed_c[i] += c
-			seed_n[i] += c / d.cn_ratio
-			seed_p[i] += c / d.cp_ratio
-			if c > 0:
-				size[i] = pow(biomass_c[i] / d.biomass_kg_c, 1.0 / 3)
-		leaf_carbon[i] = minf(leaf_carbon[i], biomass_c[i])
-	for i in count:
-		var d: ForestPlantDefinition = land.settings.plants[species[i]]
-		var ripe := (
-			d.fruit_bearing
-			and fposmod(climate.day - d.fruit_start_day, 365) < d.fruit_duration_days
+	if use_native_physiology:
+		var result: Dictionary = _physiology_kernel.assimilate(
+			_physiology_state(), native_traits,
+			{"growth_c": growth_c, "nutrient_n": nutrient_n, "nutrient_p": nutrient_p,
+			"nitrogen": uptake.nitrogen, "phosphorus": uptake.phosphorus,
+			"reproduction": reproduction, "climate_growth": climate.growth},
+			Callable(mycorrhiza, "trade") if mycorrhiza != null else Callable(),
+			Callable(soil, "deposit_elements") if soil != null else Callable(),
+			Callable(habitat, "pollination_at") if habitat != null else Callable()
 		)
-		fruit_c[i] = maxf(0, seed_c[i] - reserved_seed_c[i]) if ripe and alive[i] else 0.0
+		assert(not result.is_empty())
+		for field in result:
+			set(field, result[field])
+	else:
+		for i in count:
+			if not alive[i]:
+				continue
+			var d: ForestPlantDefinition = land.settings.plants[species[i]]
+			var n: float = uptake.nitrogen[i]
+			var p: float = uptake.phosphorus[i]
+			if (
+				mycorrhiza != null
+				and d.mycorrhiza_type == &"ecto"
+				and (n < nutrient_n[i] or p < nutrient_p[i])
+			):
+				var exchange := mycorrhiza.trade(
+					positions[i],
+					maxf(0, nutrient_n[i] - n),
+					maxf(0, nutrient_p[i] - p),
+					minf(biomass_c[i] * .001, growth_c[i] * .2)
+				)
+				biomass_c[i] -= exchange[0]
+				exported_kg_c += exchange[0]
+				n += exchange[1]
+				p += exchange[2]
+			var gained := minf(growth_c[i], minf(n * d.cn_ratio, p * d.cp_ratio))
+			var used_n := gained / d.cn_ratio
+			var used_p := gained / d.cp_ratio
+			if soil != null and (n > used_n or p > used_p):
+				soil.deposit_elements(positions[i], 0, maxf(0, n - used_n), maxf(0, p - used_p), false)
+			elif soil == null:
+				implicit_nutrient_n_kg += used_n
+				implicit_nutrient_p_kg += used_p
+			soil_uptake_n_kg += used_n
+			soil_uptake_p_kg += used_p
+			biomass_c[i] += gained
+			biomass_n[i] += used_n
+			biomass_p[i] += used_p
+			photosynthesized_kg_c += gained
+			last_nutrient[i] = gained / growth_c[i] if growth_c[i] > 0 else 1.0
+			var before_size := size[i]
+			size[i] = pow(maxf(0, biomass_c[i] / d.biomass_kg_c), 1.0 / 3)
+			if growth_c[i] == 0:
+				size[i] = before_size  # Exact no-growth/null behavior and unchanged view.
+			if age_years[i] >= d.mature_age_years and climate.growth > 0 and last_supply[i] > 0:
+				var fraction := reproduction[species[i]]
+				if d.fruit_bearing:
+					var flowering := flower_fraction(d, climate.day)
+					var pollination: float = (
+						habitat.pollination_at(positions[i])
+						if habitat != null and d.insect_pollinated
+						else 1.0
+					)
+					fraction *= flowering * pollination
+				var c := biomass_c[i] * fraction
+				biomass_c[i] -= c
+				biomass_n[i] -= c / d.cn_ratio
+				biomass_p[i] -= c / d.cp_ratio
+				seed_c[i] += c
+				seed_n[i] += c / d.cn_ratio
+				seed_p[i] += c / d.cp_ratio
+				if c > 0:
+					size[i] = pow(biomass_c[i] / d.biomass_kg_c, 1.0 / 3)
+			leaf_carbon[i] = minf(leaf_carbon[i], biomass_c[i])
+		for i in count:
+			var d: ForestPlantDefinition = land.settings.plants[species[i]]
+			var ripe := (
+				d.fruit_bearing
+				and fposmod(climate.day - d.fruit_start_day, 365) < d.fruit_duration_days
+			)
+			fruit_c[i] = maxf(0, seed_c[i] - reserved_seed_c[i]) if ripe and alive[i] else 0.0
 	profile.assimilation = Time.get_ticks_usec() - mark
 	mark = Time.get_ticks_usec()
 	_recruit(dt, climate, water, count)
@@ -481,6 +531,37 @@ func step(dt: float, water: ForestWatershed, water_dt := -1.0, forcing: Dictiona
 
 	profile.recruit_finish = Time.get_ticks_usec() - mark
 	step_profile_usec = profile
+
+
+func _physiology_state() -> Dictionary:
+	var state := {}
+	for field in ["species", "positions", "alive", "root_cells", "light", "size", "age_years",
+		"last_supply", "last_nutrient", "stress", "biomass_c", "biomass_n", "biomass_p",
+		"seed_c", "seed_n", "seed_p", "reserved_seed_c", "leaf_carbon", "fallen", "yaw", "dead_c",
+		"litter_kg_c", "litter_kg_n", "litter_kg_p",
+		"exported_kg_c", "implicit_nutrient_n_kg", "implicit_nutrient_p_kg",
+		"soil_uptake_n_kg", "soil_uptake_p_kg", "photosynthesized_kg_c"]:
+		state[field] = get(field)
+	return state
+
+
+func _physiology_traits(climate: Dictionary) -> Array:
+	var result := []
+	for d in land.settings.plants:
+		var t := {}
+		for field in ["crown_radius_m", "transpiration_m_s", "flood_depth_m", "stress_days",
+			"recovery_days", "lifespan_years", "lethal_stress", "minimum_light", "max_height_m",
+			"reference_height_m", "height_growth_m_year", "biomass_kg_c", "cn_ratio", "cp_ratio",
+			"mature_age_years", "fruit_bearing", "insect_pollinated",
+			"seed_cost_kg_c", "leaf_on_day", "leaf_off_day"]:
+			t[field] = d.get(field)
+		t.annual = d.life_cycle == &"annual"
+		t.biennial = d.life_cycle == &"biennial"
+		t.ecto = d.mycorrhiza_type == &"ecto"
+		t.flowering = flower_fraction(d, climate.day)
+		t.ripe = d.fruit_bearing and fposmod(climate.day - d.fruit_start_day, 365) < d.fruit_duration_days
+		result.append(t)
+	return result
 
 
 func _annual_season_finished(definition: ForestPlantDefinition, dt: float) -> bool:
@@ -639,22 +720,50 @@ func _seed_candidate(id: int, d: ForestPlantDefinition, logs: PackedInt32Array) 
 func _recruit(dt: float, climate: Dictionary, water: ForestWatershed, count: int) -> void:
 	var occupancy := {}
 	var logs := PackedInt32Array()
-	for i in count:
-		if fallen[i] and dead_c[i] > .01:
-			logs.append(i)
-	for i in count:
-		if alive[i]:
-			var key := Vector2i(int(positions[i].x / 2), int(positions[i].z / 2))
-			occupancy[key] = true
-	for i in count:
-		var d: ForestPlantDefinition = land.settings.plants[species[i]]
-		var decayed := (
-			maxf(0, seed_c[i] - reserved_seed_c[i]) * (1.0 - exp(-.5 * dt / ForestClimate.YEAR_S))
+	var mothers := PackedInt32Array()
+	if use_native_physiology:
+		# Candidate selection reads geometry/water/light, so all old seed decay
+		# can precede recruitment. Keep deposit commands and RNG calls in ID order.
+		var result: Dictionary = _physiology_kernel.seed_decay(
+			_physiology_state(), _physiology_traits(climate),
+			{"count": count, "dt": dt, "extent": land.settings.extent,
+			"day": climate.day, "growth": climate.growth, "collect_litter": soil != null}
 		)
-		seed_c[i] -= decayed
-		seed_n[i] -= decayed / d.cn_ratio
-		seed_p[i] -= decayed / d.cp_ratio
-		_litter(i, decayed, decayed / d.cn_ratio, decayed / d.cp_ratio)
+		assert(not result.is_empty())
+		seed_c = result.seed_c
+		seed_n = result.seed_n
+		seed_p = result.seed_p
+		litter_kg_c = result.litter_kg_c
+		litter_kg_n = result.litter_kg_n
+		litter_kg_p = result.litter_kg_p
+		if soil != null:
+			var deposited: bool = soil.native.deposit_elements_many(
+				result.deposit_positions, result.deposit_c, result.deposit_n, result.deposit_p, true
+			)
+			assert(deposited)
+		occupancy = result.occupancy
+		logs = result.logs
+		mothers = result.mothers
+	else:
+		for i in count:
+			if fallen[i] and dead_c[i] > .01:
+				logs.append(i)
+		for i in count:
+			if alive[i]:
+				var key := Vector2i(int(positions[i].x / 2), int(positions[i].z / 2))
+				occupancy[key] = true
+		for i in count:
+			mothers.append(i)
+	for i in mothers:
+		var d: ForestPlantDefinition = land.settings.plants[species[i]]
+		if not use_native_physiology:
+			var decayed := (
+				maxf(0, seed_c[i] - reserved_seed_c[i]) * (1.0 - exp(-.5 * dt / ForestClimate.YEAR_S))
+			)
+			seed_c[i] -= decayed
+			seed_n[i] -= decayed / d.cn_ratio
+			seed_p[i] -= decayed / d.cp_ratio
+			_litter(i, decayed, decayed / d.cn_ratio, decayed / d.cp_ratio)
 		if (
 			d.life_cycle == &"annual"
 			and (climate.day < d.leaf_on_day or climate.day >= d.leaf_off_day)
@@ -707,8 +816,12 @@ func _recruit(dt: float, climate: Dictionary, water: ForestWatershed, count: int
 		_append(species[i], Vector3(x, land.height_at(x, z) - .1, z), scale, 0, c)
 		occupancy[key] = true
 		recruits += 1
-	for i in count:
-		fruit_c[i] = minf(fruit_c[i], maxf(0, seed_c[i] - reserved_seed_c[i]))
+	if use_native_physiology:
+		fruit_c = _physiology_kernel.finish_seeds(seed_c, reserved_seed_c, fruit_c, count)
+		assert(fruit_c.size() == species.size())
+	else:
+		for i in count:
+			fruit_c[i] = minf(fruit_c[i], maxf(0, seed_c[i] - reserved_seed_c[i]))
 
 
 func _light_at(x: float, z: float) -> float:

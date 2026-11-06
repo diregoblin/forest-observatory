@@ -25,6 +25,7 @@ if(FOREST_EXTENSION)
   add_subdirectory(deps/redot-cpp)
   add_library(forest_hydro SHARED extension.cpp)
   target_link_libraries(forest_hydro PRIVATE hydro_core godot-cpp)
+  target_compile_options(forest_hydro PRIVATE -ffp-contract=off)
   set_target_properties(forest_hydro PROPERTIES
     CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/lib")

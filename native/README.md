@@ -120,6 +120,29 @@ Rendering samples at 10 wall-Hz and blends the last two depth images each frame;
 the CPU upload image is retained, avoiding texture readback. This interpolation
 is display-only and lags the solver by one sample.
 
+## Batched plant physiology (2026-11-06)
+
+`ForestPlantPhysiologyNative` operates on detached float64 plant arrays. It batches
+local-weather sampling, transpiration demand, age/stress/growth requests,
+assimilation, reproductive allocation and old seed-bank decay. Resource traits are
+read each tick. Candidate recruitment and its RNG calls remain in GDScript.
+
+Soil and fungi keep ownership of their finite pools. Assimilation calls fungal
+trade, soil refunds and pollination in ascending stable plant-ID order. These
+callbacks access their own models; they must not read partially updated plant
+arrays, which publish when the batch returns. Seed litter is submitted through
+`ForestSoilNative.deposit_elements_many` in original transfer order, including
+three separate rounded deposits along each log. No per-cell sum replaces those
+individual transfers. The extension disables floating-point contraction and uses
+the reference arithmetic order, runtime `pow` and engine-vector precision.
+
+`ForestTrees.use_native_physiology = false` selects the retained GDScript reference
+for implementation comparisons. This switch changes no model configuration or save
+schema. The checked Linux build matches complete model/RNG trajectories exactly;
+cross-platform bitwise equivalence has not been established. See
+[the verification and timing report](../verification/2026-11-06-native-physiology.md)
+and `tools/check_native_plant_physiology.gd`.
+
 ## Verification and remaining limits
 
 `hydro_checks` uses failure checks that remain active in Release builds. Controls

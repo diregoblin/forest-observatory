@@ -20,6 +20,7 @@ timeout 45 ./tools/run.sh --headless --script res://tools/check_spring.gd > arti
 timeout 90 ./tools/run.sh --headless --script res://tools/check_water.gd > artifacts/water-check.log 2>&1
 timeout 30 ./tools/run.sh --headless --script res://tools/check_water_chunks.gd > artifacts/water-chunks-check.log 2>&1
 timeout 45 ./tools/run.sh --headless --script res://tools/check_native_plant_light.gd > artifacts/native-plant-light-check.log 2>&1
+timeout 45 ./tools/run.sh --headless --script res://tools/check_native_plant_physiology.gd > artifacts/native-plant-physiology-check.log 2>&1
 timeout 90 ./tools/run.sh --headless --script res://tools/check_timeline_debt.gd > artifacts/timeline-debt-check.log 2>&1
 timeout 30 ./tools/run.sh --headless --script res://tools/check_contracts.gd > artifacts/contracts.log 2>&1
 timeout 30 ./tools/run.sh --headless --script res://tools/check_terrain_upgrade.gd > artifacts/terrain-upgrade-check.log 2>&1
@@ -65,10 +66,10 @@ python - <<'PY'
 import json
 from pathlib import Path
 root = Path('artifacts')
-for name in ('canopy-check', 'plant-lod-check', 'dense-bins-check', 'animal-spawn-check', 'short-animal-motion-check', 'water-chunks-check', 'timeline-debt-check', 'animal-fastpath-check', 'native-plant-light-check', 'herb-geometry-check', 'fauna-geometry-check', 'bird-flight-check', 'terrain-upgrade-check', 'wind-check', 'spatial-rain-check', 'fronts-check'):
+for name in ('native-plant-physiology-check', 'canopy-check', 'plant-lod-check', 'dense-bins-check', 'animal-spawn-check', 'short-animal-motion-check', 'water-chunks-check', 'timeline-debt-check', 'animal-fastpath-check', 'native-plant-light-check', 'herb-geometry-check', 'fauna-geometry-check', 'bird-flight-check', 'terrain-upgrade-check', 'wind-check', 'spatial-rain-check', 'fronts-check'):
     assert json.loads((root / (name + '.json')).read_text()).get('passed') is True
     assert 'ERROR:' not in (root / (name + '.log')).read_text()
-for name in ('native-check', 'water-check', 'contracts', 'ecology-check', 'fungi-native-check', 'fungi-check', 'soil-native-check', 'understory-check', 'animals-check', 'observation-check', 'world-check', 'controls', 'ecosystem-check', 'worker-check'):
+for name in ('native-plant-physiology-check', 'native-check', 'water-check', 'contracts', 'ecology-check', 'fungi-native-check', 'fungi-check', 'soil-native-check', 'understory-check', 'animals-check', 'observation-check', 'world-check', 'controls', 'ecosystem-check', 'worker-check'):
     result = json.loads((root / (name + '.json')).read_text())
     assert result.get('passed') is True, (name, result)
 for name in ('alarm-trails-check', 'spring-check', 'population-check', 'animal-behaviour-check', 'fungus-pick-check', 'weather-habitat-check', 'animal-motion-check', 'food-web-check', 'place-memory-check', 'soil-layers-check', 'soil-layers-controls', 'boars-check', 'detail-distance-check', 'site-surface-check', 'wild-understory-check'):

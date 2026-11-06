@@ -74,12 +74,14 @@ func _run() -> void:
 	habitat.insect_sites[0] = -1
 	assert(a._nearby_insect_sites(Vector3.ZERO, 1).size() == habitat.insect_sites.size())
 	assert(check_threats(scene))
+	var cover_cases := check_home_cover()
 	var report := {
 		"passed": true,
 		"decision_equivalence_cases": cases,
 		"full_model_trace_equivalence": compared,
 		"finite_pools_uncached": true,
-		"unknown_predator_and_late_ids": true
+		"unknown_predator_and_late_ids": true,
+		"home_cover_invalidation_cases": cover_cases
 	}
 	FileAccess.open("res://artifacts/animal-fastpath-check.json", FileAccess.WRITE).store_string(
 		JSON.stringify(report, "  ")
@@ -87,6 +89,50 @@ func _run() -> void:
 	print("ANIMAL_FASTPATH ", JSON.stringify(report))
 	scene.free()
 	quit()
+
+
+func check_home_cover() -> int:
+	var helper = load("res://tools/check_weather_habitat.gd").new()
+	var w: Dictionary = helper.fixture(true)
+	var a = w.animals
+	var plant_original: Vector3 = w.trees.positions[0]
+	var original := plant_original + Vector3(.5, 0, .5)
+	a.home_positions[0] = original
+	a._home_cover_step = true
+	assert(a.home_quality(0) >= .08)
+	var cases := 0
+	for label in ["initial", "hit", "move_away", "move_back", "plant_move", "plant_back", "flood", "dry", "shrink", "remove", "fallback"]:
+		match label:
+			"move_away": a.home_positions[0] = original + Vector3(40, 0, 0)
+			"move_back": a.home_positions[0] = original
+			"plant_move": w.trees.positions[0] += Vector3(20, 0, 0)
+			"plant_back": w.trees.positions[0] = plant_original
+			"flood": w.water.depth.fill(5)
+			"dry": w.water.depth.fill(0)
+			"shrink":
+				var p: int = a._home_cover_witnesses[0].plant
+				w.trees.size[p] = .000001
+			"remove":
+				for p in w.trees.species.size():
+					w.trees._die(p)
+		var expected: bool = a.home_quality(0) >= .08
+		assert(a._home_has_cover(0) == expected, "Live cover predicate: " + label)
+		if label in ["move_away", "flood", "remove"]:
+			assert(not expected, "Known missing/invalid shelter: " + label)
+		cases += 1
+	# A new animal ID and calls outside the movement step use the same predicate.
+	a._append_animal(0, original)
+	assert(a._home_has_cover(1) == (a.home_quality(1) >= .08))
+	a._home_cover_step = false
+	a._home_cover_witnesses.clear()
+	assert(a._home_has_cover(0) == (a.home_quality(0) >= .08))
+	assert(a._home_cover_witnesses.is_empty())
+	w.trees.habitat = null
+	a.habitat = null
+	w.habitat.plants = null
+	w.habitat.animals = null
+	helper.free()
+	return cases + 2
 
 
 func place_case(a, id: int, variant: int) -> void:

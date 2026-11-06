@@ -130,6 +130,10 @@ var births := 0
 var predation_deaths := 0
 var _alarm_sources: Array = []  # Derived species indices and perceived threat species.
 
+var use_home_cover_witness := true  # Implementation comparison switch; no saved state.
+var _home_cover_step := false
+var _home_cover_witnesses := {}
+
 
 func _init(
 	l: ForestLandscape, plant_model, water_model, soil_model, species_definitions: Array = []
@@ -796,6 +800,8 @@ func _edible(id: int, definition: ForestAnimalDefinition) -> bool:
 
 func step(biological_dt: float) -> void:
 	assert(is_finite(biological_dt) and biological_dt > 0)
+	_home_cover_witnesses.clear()
+	_home_cover_step = true
 	_rebuild_bins()  # Once per shared tick, not every locomotion substep.
 	_rebuild_insect_index()
 	previous_positions = positions.duplicate()
@@ -842,6 +848,8 @@ func step(biological_dt: float) -> void:
 	ticks += 1
 	revision += 1
 	_insect_index_active = false
+	_home_cover_step = false
+	_home_cover_witnesses.clear()
 
 
 func _update_alarm_signals(event_time: float) -> void:
@@ -951,7 +959,7 @@ func _migrate_v8(old: Dictionary) -> Dictionary:
 
 func _act(id: int, dt: float, event_time: float) -> void:
 	var definition: ForestAnimalDefinition = definitions[species[id]]
-	if not _dry(home_positions[id], definition) or home_quality(id) < .08:
+	if not _dry(home_positions[id], definition) or not _home_has_cover(id):
 		var flooded := not _dry(home_positions[id], definition)
 		var replacement := _find_home(id)
 		if replacement != home_positions[id] and _dry(replacement, definition):
@@ -2350,6 +2358,39 @@ func _home_action(id: int, dt: float, event_time: float, d: ForestAnimalDefiniti
 		_set_action(id, "shelter", event_time)
 		life_records[id].rested_s += dt
 		fatigue[id] = maxf(0, fatigue[id] - dt / d.resting_bout_s)
+
+
+func _home_has_cover(id: int) -> bool:
+	if not use_home_cover_witness:
+		return home_quality(id) >= .08
+	var d: ForestAnimalDefinition = definitions[species[id]]
+	var point := home_positions[id]
+	if not _dry(point, d):
+		return false
+	if _home_cover_step and _home_cover_witnesses.has(id):
+		var cached: Dictionary = _home_cover_witnesses[id]
+		var p: int = cached.plant
+		if cached.home == point and cached.position == plants.positions[p]:
+			if _cover_qualifies(p, point, d):
+				return true
+	for p in _nearby(point, 6.0):
+		if _cover_qualifies(p, point, d):
+			if _home_cover_step:
+				_home_cover_witnesses[id] = {"home": point, "plant": p, "position": plants.positions[p]}
+			return true
+	_home_cover_witnesses.erase(id)
+	return false
+
+
+func _cover_qualifies(p: int, point: Vector3, d: ForestAnimalDefinition) -> bool:
+	var plant_trait: ForestPlantDefinition = land.settings.plants[plants.species[p]]
+	var distance := Vector2(point.x, point.z).distance_to(Vector2(plants.positions[p].x, plants.positions[p].z))
+	if plants.fallen[p] and plants.dead_c[p] > .01 and distance < 2.5:
+		return .9 * (1 - distance / 5) >= .08
+	if plants.alive[p] and plant_trait.reference_height_m * plants.size[p] >= d.cover_minimum_height_m:
+		var radius := maxf(1, plant_trait.crown_radius_m * plants.size[p])
+		return distance < radius + 1 and clampf(1 - distance / (radius + 1.5), 0, 1) >= .08
+	return false
 
 
 func home_quality(id: int) -> float:

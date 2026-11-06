@@ -35,6 +35,7 @@ protected:
         ClassDB::bind_method(D_METHOD("withdraw_many","positions","amounts","organic"),&ForestSoilNative::withdraw_many);
         ClassDB::bind_method(D_METHOD("sample","position"),&ForestSoilNative::sample);
         ClassDB::bind_method(D_METHOD("deposit_elements","position","carbon","nitrogen","phosphorus","organic"),&ForestSoilNative::deposit_elements);
+        ClassDB::bind_method(D_METHOD("deposit_elements_many","positions","carbon","nitrogen","phosphorus","organic"),&ForestSoilNative::deposit_elements_many);
         ClassDB::bind_method(D_METHOD("withdraw_nutrients","positions","nitrogen","phosphorus"),&ForestSoilNative::withdraw_nutrients);
         ClassDB::bind_method(D_METHOD("metrics"),&ForestSoilNative::metrics);
         ClassDB::bind_method(D_METHOD("initialize_pattern","organic_weights","mineral_weights","surface_fractions"),&ForestSoilNative::initialize_pattern);
@@ -62,6 +63,16 @@ public:
         return result;
     }
     PackedFloat64Array deposit_elements(Vector3 position,double c,double n,double p,bool organic) {const auto a=core.deposit(position.x,position.z,{c,n,p},organic);return pack({a.c,a.n,a.p});}
+    bool deposit_elements_many(const PackedVector3Array &positions,const PackedFloat64Array &c,
+            const PackedFloat64Array &n,const PackedFloat64Array &p,bool organic) {
+        if(c.size()!=positions.size()||n.size()!=c.size()||p.size()!=c.size())return false;
+        for(int64_t i=0;i<c.size();++i)
+            if(!positions[i].is_finite()||!std::isfinite(c[i])||!std::isfinite(n[i])||!std::isfinite(p[i])||c[i]<0||n[i]<0||p[i]<0)return false;
+        // Keep command order and each individual transfer's rounding, including
+        // several deposits at the same point. Never aggregate by cell here.
+        for(int64_t i=0;i<c.size();++i)core.deposit(positions[i].x,positions[i].z,{c[i],n[i],p[i]},organic);
+        return true;
+    }
     Dictionary withdraw_nutrients(const PackedVector3Array &positions,const PackedFloat64Array &nitrogen,const PackedFloat64Array &phosphorus) {
         Dictionary result;if(positions.size()!=nitrogen.size()||positions.size()!=phosphorus.size())return result;
         std::unordered_map<forest::SoilCell*,forest::Elements> totals;
