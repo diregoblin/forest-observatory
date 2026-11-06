@@ -24,6 +24,9 @@ var rustle: AudioStreamWAV
 var last_sound_s := -10.0
 var last_seen_positions := PackedVector3Array()
 var paused := false
+var alarm_audio_serial := 0
+var alarm_voices: Array[AudioStreamPlayer3D] = []
+var alarm_play_count := 0  # Presentation diagnostic; never a biological counter.
 var _track_geometry_cache := {}
 var _candidates := {}
 var _display_dirty := true
@@ -90,6 +93,15 @@ func configure(model: ForestHabitat, camera: Camera3D, ground: Terrain3D = null)
 	sound.unit_size = 6
 	sound.volume_db = -17
 	add_child(sound)
+	var alarm_clip := _alarm_tone()
+	for voice_id in 4:
+		var voice := AudioStreamPlayer3D.new()
+		voice.stream = alarm_clip
+		voice.max_distance = 40
+		voice.unit_size = 6
+		voice.volume_db = -14
+		add_child(voice)
+		alarm_voices.append(voice)
 	refresh({})
 
 
@@ -299,6 +311,62 @@ func _sounds(climate: Dictionary) -> void:
 		sound.play()
 		last_sound_s = elapsed
 		ready = false
+
+
+func reset_alarm_audio(serial := 0) -> void:
+	alarm_audio_serial = serial
+	for voice in alarm_voices:
+		voice.stop()
+
+
+func play_alarm_frame(frame: Dictionary, display_s: float, freeze: bool) -> void:
+	# Detached frame only: valid during busy-worker frames and on pause.
+	for voice in alarm_voices:
+		voice.stream_paused = freeze
+	if freeze:
+		return
+	var due := []
+	for call in frame.get("alarms", []):
+		if call.serial > alarm_audio_serial and call.time_s <= display_s + 1e-8:
+			due.append(call)
+	# Consume each event even if inaudible/full; never replay stale calls later.
+	for call in due:
+		alarm_audio_serial = maxi(alarm_audio_serial, call.serial)
+	due.sort_custom(
+		func(a, b):
+			return (
+				a.position.distance_squared_to(observer.global_position)
+				< b.position.distance_squared_to(observer.global_position)
+			)
+	)
+	for call in due:
+		if call.position.distance_to(observer.global_position) > call.radius_m:
+			continue
+		for voice in alarm_voices:
+			if not voice.playing:
+				voice.position = call.position + Vector3.UP * 1.8
+				voice.max_distance = call.radius_m
+				voice.play()
+				alarm_play_count += 1
+				break
+
+
+static func _alarm_tone() -> AudioStreamWAV:
+	var clip := AudioStreamWAV.new()
+	clip.mix_rate = 22050
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	var data := PackedByteArray()
+	var samples := int(.36 * clip.mix_rate)
+	data.resize(samples * 2)
+	for i in samples:
+		var t := float(i) / clip.mix_rate
+		var burst := fmod(t, .12)
+		var window := sin(PI * minf(1, burst / .085)) if burst < .085 else 0.0
+		var carrier := sin(TAU * (2400 * t + 28 * sin(TAU * 34 * t)))
+		var value := .28 * window * window * carrier
+		data.encode_s16(i * 2, int(value * 32767))
+	clip.data = data
+	return clip
 
 
 func _tone(bird: bool) -> AudioStreamWAV:

@@ -305,8 +305,13 @@ func capture_frame() -> Dictionary:
 	captured_frame = {
 		"end_s": model.elapsed_s / model.land.settings.year_speed_multiplier,
 		"step_s": model.land.settings.ecology_step_s,
-		"bodies": bodies
+		"bodies": bodies,
+		"alarms": []
 	}
+	for call in model.alarm_events:
+		var displayed: Dictionary = call.duplicate(true)
+		displayed.time_s /= model.land.settings.year_speed_multiplier
+		captured_frame.alarms.append(displayed)
 	return captured_frame
 
 
@@ -524,6 +529,19 @@ static func valid_frame(frame: Variant, population: int) -> bool:
 			return false
 	if frame.step_s <= 0 or not frame.get("bodies") is Array or frame.bodies.size() > population:
 		return false
+	var alarms: Variant = frame.get("alarms", [])
+	if not alarms is Array or alarms.size() > ForestAnimals.ALARM_LIMIT:
+		return false
+	var previous_alarm := 0
+	for call in alarms:
+		if not ForestAnimals.valid_alarm_event(call, population, frame.end_s):
+			return false
+		if (
+			call.serial <= previous_alarm
+			or call.time_s < maxf(0, frame.end_s - frame.step_s) - 1e-8
+		):
+			return false
+		previous_alarm = call.serial
 	for body in frame.bodies:
 		if not body is Dictionary:
 			return false

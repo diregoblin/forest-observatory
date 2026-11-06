@@ -10,6 +10,16 @@ const VOLE = preload("res://data/animals/bank_vole.tres")
 const BOAR = preload("res://data/animals/boar.tres")
 const BIN_M := 8.0
 const HISTORY_LIMIT := 16
+const ALARM_LIMIT := 32  # Per coupled tick, independent of population/render FPS.
+const NEW_BEHAVIOR_TRAITS := [
+	"alarm_threat_roles",
+	"alarm_call_radius_m",
+	"alarm_call_cooldown_s",
+	"alarm_hearing_m",
+	"alarm_attention_s",
+	"trail_preference",
+	"offtrail_drag"
+]
 # Cosmetic only: monotone personal records, never population totals or starting age.
 const DISTINCTIONS := [
 	{
@@ -55,6 +65,10 @@ var biomass_p := PackedFloat64Array()
 var alive := PackedByteArray()
 var actions := PackedStringArray()
 var alarm_remaining := PackedFloat64Array()
+var heard_alarm_until_s := PackedFloat64Array()
+var next_alarm_call_s := PackedFloat64Array()
+var alarm_serial := 0
+var alarm_events: Array = []  # Detached by presentation capture; never consumed by a view.
 var danger_positions := PackedVector3Array()
 var targets := PackedInt32Array()
 var wander_yaw := PackedFloat64Array()
@@ -114,6 +128,7 @@ var prey_targets := PackedInt32Array()
 var kills := PackedInt32Array()
 var births := 0
 var predation_deaths := 0
+var _alarm_sources: Array = []  # Derived species indices and perceived threat species.
 
 
 func _init(
@@ -209,6 +224,8 @@ func _append_animal(
 	alive.append(1)
 	actions.append("rest")
 	alarm_remaining.append(0)
+	heard_alarm_until_s.append(0)
+	next_alarm_call_s.append(0)
 	danger_positions.append(position)
 	targets.append(-1)
 	wander_yaw.append(rng.randf() * TAU)
@@ -722,6 +739,16 @@ func _rebuild_bins() -> void:
 		species_members.append([])
 	for id in species.size():
 		species_members[species[id]].append(id)
+	_alarm_sources.clear()
+	for s in definitions.size():
+		if definitions[s].alarm_call_radius_m <= 0:
+			continue
+		var threats := []
+		for target in definitions.size():
+			if definitions[s].alarm_threat_roles.has(definitions[target].trophic_role):
+				threats.append(target)
+		if not threats.is_empty():
+			_alarm_sources.append({"species": s, "threats": threats})
 	# The bounded world has dense cell indices. Keep only heads and stable-ID
 	# links, avoiding a hash lookup and an empty Array for every visited bin.
 	_bin_width = ceili(land.settings.extent / BIN_M)
@@ -772,6 +799,7 @@ func step(biological_dt: float) -> void:
 	_rebuild_bins()  # Once per shared tick, not every locomotion substep.
 	_rebuild_insect_index()
 	previous_positions = positions.duplicate()
+	alarm_events.clear()
 	for id in species.size():
 		path_history[id] = {
 			"times": PackedFloat64Array([0]), "points": PackedVector3Array([positions[id]])
@@ -792,6 +820,7 @@ func step(biological_dt: float) -> void:
 						)
 					)
 				)
+		_update_alarm_signals(elapsed_s + progressed)
 		for id in species.size():
 			if alive[id]:
 				life_records[id].lived_s += dt
@@ -813,6 +842,111 @@ func step(biological_dt: float) -> void:
 	ticks += 1
 	revision += 1
 	_insect_index_active = false
+
+
+func _update_alarm_signals(event_time: float) -> void:
+	# A substep samples all callers before listeners act. No heard cue is relayed.
+	if alarm_events.size() >= ALARM_LIMIT:
+		return
+	var fresh := []
+	for source in _alarm_sources:
+		var d: ForestAnimalDefinition = definitions[source.species]
+		for id in species_members[source.species]:
+			if not alive[id] or next_alarm_call_s[id] > event_time or actions[id] == "sleep":
+				continue
+			var observed := false
+			for target in source.threats:
+				for other in species_members[target]:
+					if not alive[other]:
+						continue
+					var delta := Vector2(
+						positions[id].x - positions[other].x, positions[id].z - positions[other].z
+					)
+					if delta.length_squared() < d.sense_radius_m * d.sense_radius_m:
+						observed = true
+						break
+				if observed:
+					break
+			if not observed:
+				continue
+			alarm_serial += 1
+			var call := {
+				"serial": alarm_serial,
+				"emitter": id,
+				"position": positions[id],
+				"time_s": event_time,
+				"radius_m": d.alarm_call_radius_m
+			}
+			alarm_events.append(call)
+			fresh.append(call)
+			next_alarm_call_s[id] = event_time + d.alarm_call_cooldown_s
+			if alarm_events.size() >= ALARM_LIMIT:
+				break
+		if alarm_events.size() >= ALARM_LIMIT:
+			break
+	for call in fresh:
+		for id in species.size():
+			var d: ForestAnimalDefinition = definitions[species[id]]
+			if not alive[id] or d.alarm_hearing_m <= 0:
+				continue
+			var radius := minf(d.alarm_hearing_m, call.radius_m)
+			var delta := Vector2(
+				positions[id].x - call.position.x, positions[id].z - call.position.z
+			)
+			if delta.length_squared() < radius * radius:
+				heard_alarm_until_s[id] = maxf(
+					heard_alarm_until_s[id], event_time + d.alarm_attention_s
+				)
+
+
+static func valid_alarm_event(call: Variant, population: int, end_s: float, extent := INF) -> bool:
+	if not call is Dictionary:
+		return false
+	if not call.get("serial") is int or call.serial <= 0:
+		return false
+	if not call.get("emitter") is int or call.emitter < 0 or call.emitter >= population:
+		return false
+	if not call.get("position") is Vector3 or not call.position.is_finite():
+		return false
+	if (
+		call.position.x < 0
+		or call.position.z < 0
+		or call.position.x > extent
+		or call.position.z > extent
+	):
+		return false
+	for key in ["time_s", "radius_m"]:
+		if not call.get(key) is float or not is_finite(call[key]) or call[key] < 0:
+			return false
+	return call.radius_m > 0 and call.time_s <= end_s + 1e-8
+
+
+func _migrate_v8(old: Dictionary) -> Dictionary:
+	# Add only the new traits; every pre-existing configuration value remains checked.
+	var migrated := old.duplicate(true)
+	if (
+		not migrated.get("configuration") is Dictionary
+		or not migrated.get("species") is PackedInt32Array
+	):
+		return {}
+	var traits: Variant = migrated.configuration.get("definitions")
+	if not traits is Array or traits.size() != definitions.size():
+		return {}
+	for s in traits.size():
+		if not traits[s] is Dictionary:
+			return {}
+		for key in NEW_BEHAVIOR_TRAITS:
+			if not traits[s].has(key):
+				traits[s][key] = definitions[s].get(key)
+	var count: int = migrated.get("species", PackedInt32Array()).size()
+	var empty := PackedFloat64Array()
+	empty.resize(count)
+	migrated.heard_alarm_until_s = empty.duplicate()
+	migrated.next_alarm_call_s = empty.duplicate()
+	migrated.alarm_serial = 0
+	migrated.alarm_events = []
+	migrated.version = 9
+	return migrated
 
 
 func _act(id: int, dt: float, event_time: float) -> void:
@@ -856,6 +990,13 @@ func _act(id: int, dt: float, event_time: float) -> void:
 	var reserve_fraction := (
 		(biomass_c[id] - _minimum_carbon(id)) / (_maximum_carbon(id) - _minimum_carbon(id))
 	)
+	if (
+		heard_alarm_until_s[id] > event_time
+		and reserve_fraction > .2
+		and _dry(home_positions[id], definition)
+	):
+		_home_action(id, dt, event_time, definition)
+		return
 	if habitat != null and needs_weather_shelter(id) and reserve_fraction > .2:
 		_home_action(id, dt, event_time, definition)
 		return
@@ -1099,11 +1240,50 @@ func _sleep_action(
 	return true
 
 
+func _ground_effort(point: Vector3, d: ForestAnimalDefinition) -> float:
+	if habitat == null or d.flight_height_m > 0 or d.offtrail_drag <= 0:
+		return 1.0
+	return 1.0 + d.offtrail_drag * (1.0 - habitat.trail_strength_at(point))
+
+
+func _trail_direction(id: int, direction: Vector3, distance: float) -> Vector3:
+	var d: ForestAnimalDefinition = definitions[species[id]]
+	if (
+		habitat == null
+		or d.trail_preference <= 0
+		or d.flight_height_m > 0
+		or not _dry(positions[id], d)
+		or distance <= 0
+	):
+		return direction
+	# Three field reads; turning is bounded and still pays a progress penalty.
+	var probe := maxf(water.cell_size * 1.5, distance * 3.0)
+	var best := direction
+	var best_score := -INF
+	for angle in [0.0, PI / 6.0, -PI / 6.0]:
+		var candidate := direction.rotated(Vector3.UP, angle)
+		var point := positions[id] + candidate * probe
+		if (
+			point.x <= 0
+			or point.z <= 0
+			or point.x >= land.settings.extent
+			or point.z >= land.settings.extent
+		):
+			continue
+		var score: float = cos(angle) + d.trail_preference * habitat.trail_strength_at(point)
+		if score > best_score:
+			best_score = score
+			best = candidate
+	return best
+
+
 func _move(
 	id: int, direction: Vector3, maximum_distance: float, danger := Vector3(INF, INF, INF)
 ) -> bool:
 	var definition: ForestAnimalDefinition = definitions[species[id]]
 	var escaping := danger.is_finite()
+	if not escaping:
+		direction = _trail_direction(id, direction, maximum_distance)
 	var best := positions[id]
 	var best_swimming := false
 	var best_score := positions[id].distance_squared_to(danger) if escaping else -INF
@@ -1122,7 +1302,6 @@ func _move(
 				> positions[id].distance_to(home_positions[id])
 			):
 				continue
-		candidate.y = land.height_at(candidate.x, candidate.z)
 		var wet := (
 			not _dry(candidate, definition)
 			or not _dry(positions[id].lerp(candidate, .5), definition)
@@ -1137,7 +1316,10 @@ func _move(
 					* definition.swim_speed_fraction
 				)
 			)
-			candidate.y = land.height_at(candidate.x, candidate.z)
+		elif definition.flight_height_m <= 0:
+			var effort := _ground_effort(positions[id].lerp(candidate, .5), definition)
+			candidate = positions[id].lerp(candidate, 1.0 / effort)
+		candidate.y = land.height_at(candidate.x, candidate.z)
 		if (
 			definition.flight_height_m <= 0
 			and not swimming
@@ -1164,18 +1346,16 @@ func _move(
 	var distance := Vector2(offset.x, offset.z).length()
 	if distance <= 0:
 		return false
+	var effort := (
+		definition.swim_cost_multiplier
+		if best_swimming
+		else _ground_effort(positions[id].lerp(best, .5), definition)
+	)
 	positions[id] = best
 	yaw[id] = atan2(offset.x, offset.z)
 	total_distance_m += distance
 	life_records[id].distance_m += distance
-	var carbon := minf(
-		biomass_c[id],
-		(
-			distance
-			* definition.movement_carbon_kg_m
-			* (definition.swim_cost_multiplier if best_swimming else 1.0)
-		)
-	)
+	var carbon := minf(biomass_c[id], distance * definition.movement_carbon_kg_m * effort)
 	biomass_c[id] -= carbon
 	respired_c_kg += carbon
 	return true
@@ -1366,6 +1546,8 @@ func inspect(id: int) -> Dictionary:
 			"Энергия": "%.0f кДж" % energy_kj[id],
 			"Суточный ритм": "Сон по солнечным часам; голод и опасность будят",
 			"Тревога": "Помнит угрозу" if alarm_remaining[id] > 0 else "Нет замеченной угрозы",
+			"Сигнал соседей":
+			"Насторожено" if heard_alarm_until_s[id] > elapsed_s else "Нет свежего крика",
 			"Корм":
 			(
 				(
@@ -1477,7 +1659,7 @@ func _configuration() -> Dictionary:
 
 
 func snapshot() -> Dictionary:
-	var state := {"version": 8, "configuration": _configuration(), "rng_state": rng.state}
+	var state := {"version": 9, "configuration": _configuration(), "rng_state": rng.state}
 	for field in _state_fields():
 		var value: Variant = get(field)
 		state[field] = (
@@ -1536,6 +1718,10 @@ func _state_fields() -> Array:
 		"alive",
 		"actions",
 		"alarm_remaining",
+		"heard_alarm_until_s",
+		"next_alarm_call_s",
+		"alarm_serial",
+		"alarm_events",
 		"danger_positions",
 		"targets",
 		"wander_yaw",
@@ -1563,8 +1749,10 @@ func _state_fields() -> Array:
 # gdlint: disable=max-returns
 func restore(state: Dictionary) -> bool:
 	# Full validation first: bad save never partly mutates animals or soil.
+	if state.get("version") == 8:
+		state = _migrate_v8(state)
 	if (
-		state.get("version", 0) != 8
+		state.get("version", 0) != 9
 		or state.get("configuration", {}) != _configuration()
 		or not state.get("rng_state") is int
 	):
@@ -1592,6 +1780,8 @@ func restore(state: Dictionary) -> bool:
 		"alive",
 		"actions",
 		"alarm_remaining",
+		"heard_alarm_until_s",
+		"next_alarm_call_s",
 		"danger_positions",
 		"targets",
 		"wander_yaw",
@@ -1616,6 +1806,15 @@ func restore(state: Dictionary) -> bool:
 	]:
 		if not is_finite(state[field]) or state[field] < 0:
 			return false
+	if state.alarm_serial < 0 or state.alarm_events.size() > ALARM_LIMIT:
+		return false
+	var previous_alarm := 0
+	for call in state.alarm_events:
+		if not valid_alarm_event(call, count, state.elapsed_s, land.settings.extent):
+			return false
+		if call.serial <= previous_alarm or call.serial > state.alarm_serial:
+			return false
+		previous_alarm = call.serial
 	if state.consumed_totals.size() != 3:
 		return false
 	for amount in state.consumed_totals:
@@ -1680,6 +1879,18 @@ func restore(state: Dictionary) -> bool:
 			or state.alarm_remaining[id] > definitions[state.species[id]].alarm_memory_s
 		):
 			return false
+		for field in ["heard_alarm_until_s", "next_alarm_call_s"]:
+			var horizon: float = (
+				definitions[state.species[id]].alarm_attention_s
+				if field == "heard_alarm_until_s"
+				else definitions[state.species[id]].alarm_call_cooldown_s
+			)
+			if (
+				not is_finite(state[field][id])
+				or state[field][id] < 0
+				or state[field][id] > state.elapsed_s + horizon + 1e-6
+			):
+				return false
 		for field in ["age_years", "energy_kj", "biomass_c", "biomass_n", "biomass_p"]:
 			if not is_finite(state[field][id]) or state[field][id] < 0:
 				return false

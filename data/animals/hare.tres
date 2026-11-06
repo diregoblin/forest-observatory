@@ -6,10 +6,13 @@
 script = ExtResource("1")
 metadata/population_label = "Зайцы"
 species_id = &"lepus_timidus"
+alarm_hearing_m = 40.0
 display_name = "Заяц-беляк"
 latin_name = "Lepus timidus"
 description = "Лесной заяц: летом ест травянистые растения, зимой также ветки и кору. Светлая шерсть, длинные уши и мощные задние ноги."
 source_url = "https://animaldiversity.org/accounts/Lepus_timidus/"
+trail_preference = 0.25
+offtrail_drag = 0.25
 initial_count = 24
 sleep_start_hour = 10.0
 sleep_duration_h = 7.0

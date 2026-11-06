@@ -117,7 +117,7 @@ Two-day hunting bouts alternate with half-day rests; a catch also starts recover
 and critical hunger interrupts recovery. Search goals are local persistent patrol
 legs, never distant prey positions. Hunger interrupts tired herbivore excursions
 before fatigue can restart another excursion. All timers, goals and reserves are
-saved; animal behavior schema is v8 and validates the full resource configuration.
+saved; animal behavior schema is v9 and validates the full resource configuration. Compatible v8 checkpoints migrate with empty alarm timers/events and the new resource traits.
 
 Six saved cosmetic values control body proportions, ear length/angle and coat/saddle
 shade. Newborn appearance is parental mean plus bounded variation; none of these
@@ -210,3 +210,13 @@ https://animaldiversity.org/accounts/Sus_scrofa/ . Проверки и гран�
 ```bash
 ./tools/preview_isolated.sh --script res://tools/bake_plant_impostors.gd -- --only=wood_small_reed
 ```
+
+## Alarm and trail traits
+
+`alarm_threat_roles`, `alarm_call_radius_m`, `alarm_call_cooldown_s`,
+`alarm_hearing_m` and `alarm_attention_s` configure local alarm behavior.
+Thrush emits on a direct predator observation; hare/thrush/vole listen.
+`trail_preference` and `offtrail_drag` configure dry-ground route preference
+and effort. Both default to zero for newly authored resources. The shipped
+ground species use values 0.20–0.30. Flight/swimming bypass ground effort;
+[model equations and limits](models.md#10-среда-обитания-насекомые-и-следы).

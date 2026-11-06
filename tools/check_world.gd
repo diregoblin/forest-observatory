@@ -73,6 +73,25 @@ static func run(world) -> void:
 	corrupt = before.duplicate(true)
 	corrupt.scene.camera_position = Vector3(NAN, 0, 0)
 	assert(not world._restore_world(corrupt) and world._world_snapshot() == before)
+	corrupt = before.duplicate(true)
+	corrupt.scene.alarm_audio_serial = before.models.animals.alarm_serial + 1
+	assert(not world._restore_world(corrupt) and world._world_snapshot() == before)
+	# Real composed v8 upgrade: old traffic and every existing model field survive.
+	var v8 := before.duplicate(true)
+	v8.models.animals.version = 8
+	for field in ["heard_alarm_until_s", "next_alarm_call_s", "alarm_serial", "alarm_events"]:
+		v8.models.animals.erase(field)
+	for traits in v8.models.animals.configuration.definitions:
+		for field in ForestAnimals.NEW_BEHAVIOR_TRAITS:
+			traits.erase(field)
+	v8.scene.erase("alarm_audio_serial")
+	for frame in v8.scene.presentation.get("frames", []):
+		frame.erase("alarms")
+	assert(world._restore_world(v8))
+	assert(
+		world.animals.alarm_serial == 0 and world.habitat.traffic == before.models.habitat.traffic
+	)
+	assert(world._restore_world(before))
 	# Full production sequence, including animal returns after fungal advances.
 	for tick in 32:
 		world._advance_world(world.settings.ecology_step_s)
@@ -106,7 +125,8 @@ static func run(world) -> void:
 		"invalid_selection_rejected": true,
 		"inconsistent_clocks_rejected": true,
 		"moved_soil_patch_rejected": true,
-		"weather_habitat_home_rejection_atomic": true
+		"weather_habitat_home_rejection_atomic": true,
+		"version8_upgrade_and_alarm_cursor_validation": true
 	}
 	var file := FileAccess.open("res://artifacts/world-check.json", FileAccess.WRITE)
 	file.store_string(JSON.stringify(report, "  "))

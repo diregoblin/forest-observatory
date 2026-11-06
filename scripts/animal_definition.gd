@@ -71,6 +71,14 @@ extends Resource
 @export var sleep_metabolism_fraction := .65
 @export var sleep_wake_reserve_fraction := .35
 @export var alarm_memory_s := 86400.0
+# Biological seconds; hearing conveys caution, never predator coordinates.
+@export var alarm_threat_roles: Array[StringName] = []
+@export var alarm_call_radius_m := 0.0
+@export var alarm_call_cooldown_s := 7200.0
+@export var alarm_hearing_m := 0.0
+@export var alarm_attention_s := 1800.0
+@export_range(0, .5) var trail_preference := 0.0
+@export_range(0, .5) var offtrail_drag := 0.0
 @export var maturity_days := 120.0
 @export var gestation_days := 30.0
 @export var reproduction_cooldown_days := 60.0
@@ -144,6 +152,14 @@ func validate() -> void:
 	assert(sleep_metabolism_fraction > 0 and sleep_metabolism_fraction <= 1)
 	assert(sleep_wake_reserve_fraction > 0 and sleep_wake_reserve_fraction < hungry_fraction)
 	assert(is_finite(alarm_memory_s) and alarm_memory_s > 0)
+	for role in alarm_threat_roles:
+		assert(role in [&"herbivore", &"predator"])
+	for value in [alarm_call_radius_m, alarm_hearing_m]:
+		assert(is_finite(value) and value >= 0)
+	assert(is_finite(alarm_call_cooldown_s) and alarm_call_cooldown_s > 0)
+	assert(is_finite(alarm_attention_s) and alarm_attention_s > 0)
+	assert(trail_preference >= 0 and trail_preference <= .5)
+	assert(offtrail_drag >= 0 and offtrail_drag <= .5)
 	assert(maturity_days > 0 and gestation_days > 0 and reproduction_cooldown_days > 0)
 	assert(reproduction_reserve_fraction > 0 and reproduction_reserve_fraction < 1)
 	assert(litter_size > 0 and litter_size <= 4 and newborn_fraction > 0 and newborn_fraction < 1)

@@ -82,6 +82,11 @@ func center(k: int) -> Vector3:
 	return cell_centers[k]
 
 
+func trail_strength_at(point: Vector3) -> float:
+	# Same onset/full-wear thresholds as the visible ground and grass masks.
+	return smoothstep(.025, .35, traffic[water.index_at(point.x, point.z)])
+
+
 func pollination_at(point: Vector3) -> float:
 	# Baseline self/wind pollination is deliberately retained, never an absolute gate.
 	return clampf(.12 + pollinator_c[cell(point)] / .0003, .12, 1)

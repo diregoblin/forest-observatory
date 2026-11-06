@@ -6,10 +6,14 @@
 script = ExtResource("1")
 metadata/population_label = "Полёвки"
 species_id = &"myodes_glareolus"
+alarm_hearing_m = 32.0
+alarm_attention_s = 900.0
 display_name = "Рыжая полёвка"
 latin_name = "Myodes glareolus"
 description = "Мелкий лесной грызун с округлыми ушами, рыжей спиной и коротким хвостом. Здесь ест местные растения, прячется и служит мелкой добычей лисы. Всеядность, семенной рацион теперь связаны с устойчивым местным убежищем; детали подземных ходов не моделируются; размеры и обмен сценарные."
 source_url = "https://animaldiversity.org/accounts/Myodes_glareolus/"
+trail_preference = 0.2
+offtrail_drag = 0.25
 initial_count = 48
 sleep_start_hour = 1.0
 sleep_period_h = 6.0

@@ -327,6 +327,11 @@ func _process(dt: float) -> void:
 	atmosphere.set_season(_display_climate())
 	if not threaded:
 		animals_view.refresh(clampf(ecology_clock.pending_s / settings.ecology_step_s, 0, 1))
+		habitat_view.play_alarm_frame(
+			animals_view.captured_frame,
+			ecology_clock.elapsed_s + minf(ecology_clock.pending_s, settings.ecology_step_s),
+			paused
+		)
 	terrain.set_surface_season(_display_climate())
 	habitat_view.set_weather_time(_display_climate().get("weather_time_s", 0.0))
 	_refresh_observation()
@@ -455,9 +460,11 @@ func _draw_presentation() -> void:
 	var frame: Dictionary = presentation_frames[0]
 	var alpha := clampf((presentation_s - frame.end_s + frame.step_s) / frame.step_s, 0, 1)
 	animals_view.advance_display(frame, alpha, true)
+	habitat_view.play_alarm_frame(frame, presentation_s, paused)
 
 
 func _reset_presentation() -> void:
+	habitat_view.reset_alarm_audio(animals.alarm_serial)
 	presentation_frames.clear()
 	presentation_tick = -1
 	presentation_rate = sim_speed
@@ -891,6 +898,7 @@ func _world_snapshot() -> Dictionary:
 			"camera_follow_point": camera.followed_point,
 			"camera_walking": camera.walking,
 			"selection": observation.selected.duplicate(),
+			"alarm_audio_serial": habitat_view.alarm_audio_serial,
 			"treefalls": vegetation.treefall.snapshot(),
 			"presentation":
 			(
@@ -954,6 +962,13 @@ func _restore_world(state: Dictionary) -> bool:
 	):
 		return false
 	var saved_display: Variant = scene.get("presentation", {})
+	var saved_alarm_serial: Variant = scene.get("alarm_audio_serial", 0)
+	if (
+		not saved_alarm_serial is int
+		or saved_alarm_serial < 0
+		or saved_alarm_serial > state.get("models", {}).get("animals", {}).get("alarm_serial", 0)
+	):
+		return false
 	if not _valid_saved_presentation(saved_display, state):
 		return false
 	if not _compatible_world_state(state):
@@ -989,6 +1004,7 @@ func _restore_world(state: Dictionary) -> bool:
 	if not saved_display.is_empty():
 		presentation_s = saved_display.time_s
 		presentation_frames.assign(saved_display.frames.duplicate(true))
+	habitat_view.reset_alarm_audio(saved_alarm_serial)
 	vegetation.membership_count = -1
 	terrain.refresh_ecology(soil, water, groundcover)
 	terrain.refresh_traffic(habitat)
@@ -1047,6 +1063,9 @@ func _valid_saved_presentation(display: Variant, state: Dictionary) -> bool:
 			or frame.end_s > ticks * settings.ecology_step_s + 1e-8
 		):
 			return false
+		for call in frame.get("alarms", []):
+			if call.serial > models.animals.get("alarm_serial", 0):
+				return false
 		previous = frame.end_s
 	return display.time_s <= previous + 1e-8
 
