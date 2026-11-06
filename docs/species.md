@@ -2,11 +2,11 @@
 
 Техническая справка для изменения ресурсов и кода. Для первого знакомства: [прогулка](guide.md), [описание моделей](models.md).
 
-All **29** plants are plain `ForestPlantDefinition` resources in `data/plants/`,
+All **30** plants are plain `ForestPlantDefinition` resources in `data/plants/`,
 listed in `data/forest.tres`. They use one model and mesh builder. Repeated geometric
 modules (including generic rotated whorls for pinnate fern fronds) contain no species-ID branches.
 Each resource links to a Kew POWO name search. These links document the taxonomic names.
-The 20 new resources can be reproduced with `python tools/generate_regional_plants.py`.
+The 20 regional resources added in the first expansion can be reproduced with `python tools/generate_regional_plants.py`.
 
 | Resource | Russian name | Latin name | Growth form | Mycorrhiza trait | Diaspore |
 | --- | --- | --- | --- | --- | --- |
@@ -38,6 +38,7 @@ The 20 new resources can be reproduced with `python tools/generate_regional_plan
 | `bracken.tres` | Орляк обыкновенный | *Pteridium aquilinum* | herb | arbuscular | spore |
 | `wood_anemone.tres` | Ветреница дубравная | *Anemone nemorosa* | herb | arbuscular | seed |
 | `lily_of_valley.tres` | Ландыш майский | *Convallaria majalis* | herb | arbuscular | seed |
+| `wood_small_reed.tres` | Вейник наземный | *Calamagrostis epigejos* | grass | arbuscular | seed |
 | `meadowsweet.tres` | Таволга вязолистная | *Filipendula ulmaria* | herb | arbuscular | seed |
 
 ## Scenario parameters
@@ -107,8 +108,8 @@ is disabled. Energetics, reproduction and movement use scenario-scale coefficien
 Voles consume the same finite plant stocks, flee predators and fund four pups
 before a 21-day gestation; maturity/cooldown are 60/30 days. Their short round ears,
 russet back and short tail are resource-only morphology. The ADW account supports
-identity, forest habitat and broad diet. Burrows and separate seed/invertebrate
-feeding channels remain open work. Reproductive reserve safety margins scale
+identity, forest habitat and broad diet. Burrow entrances are open-arched surface meshes at real home positions; tunnel excavation
+and underground movement remain open work. Reproductive reserve safety margins scale
 with body reserve capacity.
 
 Fox basal expenditure is 0.018 kg C/day (formerly 0.075); movement still costs C.
@@ -116,7 +117,7 @@ Two-day hunting bouts alternate with half-day rests; a catch also starts recover
 and critical hunger interrupts recovery. Search goals are local persistent patrol
 legs, never distant prey positions. Hunger interrupts tired herbivore excursions
 before fatigue can restart another excursion. All timers, goals and reserves are
-saved; animal behavior schema is v5 and rejects the previous configuration.
+saved; animal behavior schema is v8 and validates the full resource configuration.
 
 Six saved cosmetic values control body proportions, ear length/angle and coat/saddle
 shade. Newborn appearance is parental mean plus bounded variation; none of these
@@ -190,3 +191,22 @@ https://animaldiversity.org/accounts/Sus_scrofa/ . Проверки и гран�
 Размещение применяется при создании мира. Численность задаётся `initial_count`;
 дальнейшие рождения, смерть и движение рассчитывает модель животных. В маленьких тестовых камерах с единственной подходящей точкой пары
 используют доступное место. Количества, ID, исходный возраст и биологические параметры прежние.
+
+## Укрытия и высокие луга
+
+`animal_definition.gd` задаёт `shelter_form` (`bed`, `burrow`, `roost`),
+`shelter_radius_m`, пороги местных `shelter_wind_m_s` / `shelter_rain_fraction`.
+Радиус укрытия задаётся отдельно от области выбора животного. Живой покров и
+валежник с сохранившейся мёртвой массой определяют пригодность домашней точки;
+затопление или исчезновение покрова вызывают повторный поиск.
+
+Вейник добавлен отдельным ресурсом: опорная высота 1,65 м, начальный масштаб
+0,7–1,5. Это сценарные размеры куртин. Общая карта высоты травы 32×32 вычисляется
+из живых злаков, их размеров и площадей крон. Ближние травинки используют эту
+высоту, пятнистую структуру и сезонную зелень; C/N/P остаются у растений.
+
+Частичная пересборка четырёх азимутов и нормалей одного вида:
+
+```bash
+./tools/preview_isolated.sh --script res://tools/bake_plant_impostors.gd -- --only=wood_small_reed
+```

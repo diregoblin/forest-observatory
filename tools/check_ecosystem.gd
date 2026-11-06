@@ -57,7 +57,7 @@ func budget(w: Dictionary) -> PackedFloat64Array:
 
 
 func _run() -> void:
-	assert(CONFIG.plants.size() == 29)
+	assert(CONFIG.plants.size() == 30)
 	var identities := {}
 	var spores := 0
 	for d in CONFIG.plants:
@@ -127,7 +127,7 @@ func _run() -> void:
 	assert(image.get_format() == Image.FORMAT_RGBAF and autumn.soil.snapshot() == frozen)
 	var report := {
 		"passed": true,
-		"species": 29,
+		"species": CONFIG.plants.size(),
 		"spore_species": 3,
 		"paid_mycorrhiza": true,
 		"same_pipeline_no_network_null": true,

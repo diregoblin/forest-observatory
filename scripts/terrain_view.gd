@@ -1,8 +1,11 @@
 class_name ForestTerrainView
 extends Terrain3D
 
+var shelter_clearance: ImageTexture
 var traffic_texture: ImageTexture
 var rooting_texture: ImageTexture
+var understory_previous: ImageTexture
+var understory_current: ImageTexture
 var ecology_previous: ImageTexture
 var ecology_current: ImageTexture
 var ecology_display_s := 1.0
@@ -142,6 +145,21 @@ func configure(land: ForestLandscape, camera: Camera3D) -> void:
 
 
 func refresh_ecology(soil: ForestSoil, water: ForestWatershed, cover: ForestGroundcover) -> void:
+	var structure := Image.create_from_data(
+		cover.STRUCTURE_N,
+		cover.STRUCTURE_N,
+		false,
+		Image.FORMAT_RGBAF,
+		cover.structure.to_byte_array()
+	)
+	if understory_current == null:
+		understory_current = ImageTexture.create_from_image(structure)
+		understory_previous = ImageTexture.create_from_image(structure)
+	else:
+		var spare := understory_previous
+		understory_previous = understory_current
+		understory_current = spare
+		understory_current.update(structure)
 	var values: PackedFloat64Array = soil.native.surface_fields(water.soil, cover.biomass)
 	var image := ForestFieldTexture.rgba_image(values, water.resolution)
 	if ecology_current == null:
@@ -172,6 +190,32 @@ func set_soil_layer(texture: ImageTexture, enabled: bool) -> void:
 
 
 func refresh_traffic(habitat: ForestHabitat) -> void:
+	# Fine presentation-only clearance around committed home sites. This removes
+	# decorative turf from the entrance; plant stocks and terrain remain intact.
+	const N := 1024
+	var clearance := Image.create(N, N, false, Image.FORMAT_RF)
+	var pixel_m := habitat.plants.land.settings.extent / N
+	for id in habitat.animals.species.size():
+		var d: ForestAnimalDefinition = habitat.animals.definitions[habitat.animals.species[id]]
+		var home := habitat.animals.home_positions[id]
+		if (
+			not habitat.animals.alive[id]
+			or d.flight_height_m > 0
+			or not habitat.animals._dry(home, d)
+		):
+			continue
+		var radius := d.shelter_radius_m * 1.6 + .35
+		var center := Vector2(home.x, home.z) / pixel_m
+		var span := ceili((radius + .5) / pixel_m)
+		for z in range(maxi(0, int(center.y) - span), mini(N, int(center.y) + span + 1)):
+			for x in range(maxi(0, int(center.x) - span), mini(N, int(center.x) + span + 1)):
+				var distance := (Vector2(x + .5, z + .5) - center).length() * pixel_m
+				var value := 1.0 - smoothstep(radius * .7, radius + .3, distance)
+				clearance.set_pixel(x, z, Color(maxf(value, clearance.get_pixel(x, z).r), 0, 0))
+	if shelter_clearance == null:
+		shelter_clearance = ImageTexture.create_from_image(clearance)
+	else:
+		shelter_clearance.update(clearance)
 	var image := ForestFieldTexture.image(habitat.traffic, habitat.water.resolution)
 	if traffic_texture == null:
 		traffic_texture = ImageTexture.create_from_image(image)

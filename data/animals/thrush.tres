@@ -26,6 +26,7 @@ fruit_diet = true
 insect_diet = true
 flight_height_m = 1.8
 shelter_kind = "ветвь для ночёвки"
+shelter_form = "roost"
 sleep_start_hour = 21.0
 sleep_duration_h = 8.0
 selection_radius_m = 0.18

@@ -5,7 +5,7 @@ func population(food := true, predator := false) -> Dictionary:
 	var world := chamber(food)
 	var hare: ForestAnimalDefinition = HARE.duplicate(true)
 	hare.initial_count = 2
-	hare.sleep_duration_h = 0 # Isolate reproduction; circadian checks have their own assay.
+	hare.sleep_duration_h = 0  # Isolate reproduction; circadian checks have their own assay.
 	hare.gestation_days = 2  # Bounded assay, not the shipped gestation period.
 	hare.movement_m_biological_s = 0
 	if not food:
@@ -216,6 +216,8 @@ func _check_small_herbivore() -> void:
 	assert((total(w) - initial).length() < 5e-5)
 	# The same small herbivore is edible through the generic prey interface.
 	w.animals.positions[2] = w.animals.positions[0] + Vector3(.1, 0, 0)
+	# This assay relocates the predator and its hunting territory together.
+	w.animals.home_positions[2] = w.animals.positions[2]
 	w.animals.routines[2] = "forage"
 	w.animals.routine_time[2] = 0
 	w.animals._hunt(2, 900, w.animals.elapsed_s)

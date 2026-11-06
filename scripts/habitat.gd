@@ -29,6 +29,8 @@ var tracks: Array = []
 var last_track_positions := PackedVector3Array()
 var rng := RandomNumberGenerator.new()
 var weather := {}
+var weather_clouds: ForestCloudField
+var local_activity := PackedFloat64Array()
 var seed_drops := 0
 var transported_recruits := 0
 var flooded_homes := 0
@@ -43,6 +45,8 @@ func _init(p: ForestTrees, w: ForestWatershed, s: ForestSoil, a: ForestAnimals) 
 	water = w
 	soil = s
 	animals = a
+	weather_clouds = ForestCloudField.new(plants.land.settings)
+	local_activity.resize(GRID * GRID)
 	rng.seed = plants.land.settings.seed + 33829
 	traffic.resize(water.resolution * water.resolution)
 	rooting.resize(traffic.size())
@@ -93,12 +97,13 @@ func insect_carbon_in_cell(k: int) -> float:
 
 func step(dt: float, climate: Dictionary) -> void:
 	weather = climate.duplicate()
-	var activity := clampf((float(climate.temperature_c) - 5) / 15, 0, 1)
-	activity *= clampf(1 - climate.get("wind_m_s", 0.0) / 15, 0, 1)
-	activity *= 1 - clampf(climate.get("rain_fraction", 0.0), 0, 1)
+	for k in GRID * GRID:
+		var local := climate_at(center(k), climate)
+		local_activity[k] = insect_activity(local)
 	for i in plants.species.size():
 		var d: ForestPlantDefinition = plants.land.settings.plants[plants.species[i]]
 		var k := cell(plants.positions[i])
+		var activity := local_activity[k]
 		if plants.alive[i] and d.insect_pollinated:
 			var bloom := ForestTrees.flower_fraction(d, climate.day)
 			if bloom * activity > 0:
@@ -129,7 +134,7 @@ func step(dt: float, climate: Dictionary) -> void:
 		var ground := soil.sample(point)
 		var hydro := water.index_at(point.x, point.z)
 		var ground_activity := (
-			clampf((float(climate.temperature_c) - 2) / 13, 0, 1)
+			clampf((float(climate_at(point, climate).temperature_c) - 2) / 13, 0, 1)
 			* clampf(water.soil[hydro] * 1.5, 0, 1)
 		)
 		if water.depth[hydro] < .02 and ground.organic_c_kg_m2 > 0 and ground_activity > 0:
@@ -189,7 +194,9 @@ func step(dt: float, climate: Dictionary) -> void:
 				(
 					-dt
 					/ (12 * ForestClimate.DAY_S)
-					* clampf((float(climate.temperature_c) + 3) / 18, 0, 1.5)
+					* clampf(
+						(float(climate_at(body.position, climate).temperature_c) + 3) / 18, 0, 1.5
+					)
 				)
 			)
 		)
@@ -634,3 +641,27 @@ static func valid_weather(state: Dictionary) -> bool:
 		if not state.is_empty() and not (state.get(key) is float or state.get(key) is int):
 			return false
 	return true
+
+
+static func insect_activity(climate: Dictionary) -> float:
+	return (
+		clampf((float(climate.get("temperature_c", 15)) - 5) / 15, 0, 1)
+		* clampf(1 - climate.get("wind_m_s", 0.0) / 15, 0, 1)
+		* (1 - clampf(climate.get("rain_fraction", 0.0), 0, 1))
+	)
+
+
+func climate_at(point: Vector3, forcing: Dictionary = {}) -> Dictionary:
+	var source := weather if forcing.is_empty() else forcing
+	if not source.has("front_extent_m"):
+		return source
+	var result := ForestWeatherFront.local(source, Vector2(point.x, point.z))
+	# Same immutable cloud density and smooth threshold as precipitation. The
+	# behavioral sampler uses the analytic air mass; water interpolates its grid.
+	var density: float = weather_clouds.native.sample_density(
+		point.x, point.z, plants.land.settings.extent, source.cloud_offset_m
+	)
+	var threshold: float = .69 - .32 * result.cloud_cover
+	result.rain_fraction *= smoothstep(threshold + .10, threshold + .24, density)
+	result.precipitation_m_s *= smoothstep(threshold + .10, threshold + .24, density)
+	return result

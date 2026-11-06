@@ -28,8 +28,19 @@ func _run() -> void:
 	viewport.add_child(camera)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.current = true
+	var only := ""
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--only="):
+			only = argument.trim_prefix("--only=")
 	var manifest := {}
+	if not only.is_empty():
+		manifest = JSON.parse_string(
+			FileAccess.get_file_as_string(OUTPUT.path_join("manifest.json"))
+		)
+		assert(config.plants.any(func(d): return str(d.species_id) == only))
 	for definition in config.plants:
+		if not only.is_empty() and str(definition.species_id) != only:
+			continue
 		var mesh := ForestPlantMeshBuilder.build(definition)
 		ForestPlantMeshBuilder.set_canopy_material(definition, material)
 		instance.mesh = mesh

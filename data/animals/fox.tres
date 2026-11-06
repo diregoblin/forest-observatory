@@ -27,7 +27,9 @@ movement_m_biological_s = 0.00027
 selection_height_m = 1.08
 
 home_range_m = 120.0
+shelter_radius_m = 0.4
 shelter_kind = "логово"
+shelter_form = "burrow"
 can_swim = true
 fruit_diet = true
 insect_diet = true

@@ -991,6 +991,7 @@ func _restore_world(state: Dictionary) -> bool:
 		presentation_frames.assign(saved_display.frames.duplicate(true))
 	vegetation.membership_count = -1
 	terrain.refresh_ecology(soil, water, groundcover)
+	terrain.refresh_traffic(habitat)
 	vegetation.refresh_trees(_display_climate())
 	vegetation.treefall.events = saved_falls.duplicate(true)
 	for id in saved_falls:

@@ -1,5 +1,9 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform sampler2D shelter_clearance : filter_linear, repeat_disable;
+uniform bool geometric_blades = true;
+uniform sampler2D understory_current : filter_linear, repeat_disable;
+uniform sampler2D understory_previous : filter_linear, repeat_disable;
 uniform sampler2D tuft : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D ecology_current : filter_linear, repeat_disable;
 uniform sampler2D ecology_previous : filter_linear, repeat_disable;
@@ -23,6 +27,8 @@ uniform float root_lighting_strength = 1.0;
 varying vec3 grass_light_origin;
 varying float grass_detail;
 varying float grass_wetness;
+varying float grass_height_fraction;
+varying float grass_senescent;
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
@@ -33,6 +39,7 @@ void vertex() {
 	float cover = 1.0 - exp(-max(0.0,eco.g) * 7.0);
 	float turf = max(cover, dot(site.rgb,vec3(.48,.92,.98)) * ground_greenness) * (1.0-site.a);
 	turf *= 1.0 - smoothstep(.025,.35,textureLod(traffic_map,uv,0.0).r);
+	turf *= 1.0 - textureLod(shelter_clearance,uv,0.0).r;
 	turf *= 1.0 - smoothstep(.01,.4,textureLod(rooting_map,uv,0.0).r);
 	turf *= 1.0 - smoothstep(.0001,.004,snow_water_m);
 	float depth = mix(textureLod(previous_depth_map,uv,0.0).r, textureLod(depth_map,uv,0.0).r, display_alpha);
@@ -52,6 +59,20 @@ void vertex() {
 		grass_detail = min(grass_detail, 1.0-smoothstep(plane_end-5.0,plane_end,distance_to_eye));
 	}
 	grass_wetness = smoothstep(.4,.95,eco.b);
+	if (geometric_blades) {
+		vec4 structure = mix(textureLod(understory_previous,uv,0.0),textureLod(understory_current,uv,0.0),ecology_blend);
+		float clump = .5 + .5 * sin(origin.x*.23 + sin(origin.z*.17)*2.0) * cos(origin.z*.21);
+		float open_site = clamp(site.g+site.b,0.0,1.0);
+		float height_m = mix(.16,structure.r,open_site);
+		height_m *= mix(.08,1.17,smoothstep(.18,.75,clump));
+		height_m = min(height_m,max(.16,structure.a));
+		height_m *= mix(.25,1.0,ground_greenness);
+		VERTEX.y *= height_m / .4;
+		VERTEX.xz *= mix(.9,1.8,open_site);
+		turf *= mix(.2,1.0,smoothstep(.08,.8,clump));
+	}
+	grass_height_fraction = 1.0-UV.y;
+	grass_senescent = smoothstep(.68,.98,rank);
 	VERTEX *= step(INSTANCE_CUSTOM.r, turf);
 	VERTEX.y = VERTEX.y * grass_detail - .06 * (1.0 - grass_detail);
 	NORMAL = normalize(mix(vec3(0,1,0),NORMAL,grass_detail));
@@ -61,11 +82,16 @@ void vertex() {
 void fragment() {
 	// Lighting position is independent of the rasterized card and picking.
 	// Keep nearby volume; distant tufts converge to the ground below them.
-	float root_weight = root_lighting_strength * mix(.55,1.0,1.0-grass_detail);
+	float root_weight = root_lighting_strength * mix(geometric_blades ? .20 : .55,1.0,1.0-grass_detail);
 	LIGHT_VERTEX = mix(VERTEX,grass_light_origin,root_weight);
 	vec3 ground_normal = normalize((VIEW_MATRIX * vec4(0,1,0,0)).xyz);
 	NORMAL = normalize(mix(NORMAL,ground_normal,root_weight));
 	vec4 blade = texture(tuft,UV);
+	if (geometric_blades) {
+		vec3 green = mix(vec3(.07,.13,.025),vec3(.26,.36,.095),grass_height_fraction);
+		green = mix(green,vec3(.34,.29,.12),grass_senescent*.7);
+		blade = vec4(green,1.0);
+	}
 	ALBEDO = blade.rgb * COLOR.rgb * mix(vec3(.82,.76,.55),vec3(1.0),ground_greenness);
 	ALBEDO *= mix(1.0,.64,grass_wetness);
 	ALPHA = blade.a;

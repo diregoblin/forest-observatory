@@ -817,14 +817,20 @@ func step(biological_dt: float) -> void:
 
 func _act(id: int, dt: float, event_time: float) -> void:
 	var definition: ForestAnimalDefinition = definitions[species[id]]
-	if not _dry(home_positions[id], definition):
+	if not _dry(home_positions[id], definition) or home_quality(id) < .08:
+		var flooded := not _dry(home_positions[id], definition)
 		var replacement := _find_home(id)
 		if replacement != home_positions[id] and _dry(replacement, definition):
 			home_positions[id] = replacement
 			home_changes[id] += 1
-			if habitat != null:
+			if habitat != null and flooded:
 				habitat.flooded_homes += 1
-			_event(id, "home", "Старое убежище затоплено; выбрано сухое место", event_time)
+			_event(
+				id,
+				"home",
+				"Выбрано сухое укрытие с растительным или древесным покровом",
+				event_time
+			)
 	var threat := _nearest_threat(id)
 	if threat >= 0:
 		danger_positions[id] = positions[threat]
@@ -850,15 +856,15 @@ func _act(id: int, dt: float, event_time: float) -> void:
 	var reserve_fraction := (
 		(biomass_c[id] - _minimum_carbon(id)) / (_maximum_carbon(id) - _minimum_carbon(id))
 	)
+	if habitat != null and needs_weather_shelter(id) and reserve_fraction > .2:
+		_home_action(id, dt, event_time, definition)
+		return
 	if (
 		habitat != null
 		and definition.scavenges
 		and reserve_fraction < definition.sated_fraction
 		and _scavenge(id, dt, event_time, definition)
 	):
-		return
-	if habitat != null and habitat.weather.get("wind_m_s", 0.0) > 12 and reserve_fraction > .35:
-		_home_action(id, dt, event_time, definition)
 		return
 	if (
 		definition.insect_diet
@@ -1356,6 +1362,7 @@ func inspect(id: int) -> Dictionary:
 		"details":
 		{
 			"Действие": action_label,
+			"Укрытие": "%s · покров %.0f %%" % [definition.shelter_kind, home_quality(id) * 100],
 			"Энергия": "%.0f кДж" % energy_kj[id],
 			"Суточный ритм": "Сон по солнечным часам; голод и опасность будят",
 			"Тревога": "Помнит угрозу" if alarm_remaining[id] > 0 else "Нет замеченной угрозы",
@@ -2094,14 +2101,26 @@ func _find_home(id: int) -> Vector3:
 				plants.alive[p]
 				and plant_trait.reference_height_m * plants.size[p] >= d.cover_minimum_height_m
 			)
-			and not plants.fallen[p]
+			and not (plants.fallen[p] and plants.dead_c[p] > .01)
 		):
 			continue
-		var point: Vector3 = plants.positions[p] + Vector3(.6, 0, .4)
+		var offset := maxf(
+			.6, plant_trait.crown_radius_m * plants.size[p] * .7 + d.shelter_radius_m * .6
+		)
+		if plants.fallen[p]:
+			offset = minf(offset, 1.5)
+		var point: Vector3 = plants.positions[p] + Vector3(.832, 0, .555) * offset
 		point.x = clampf(point.x, 1, land.settings.extent - 1)
 		point.z = clampf(point.z, 1, land.settings.extent - 1)
 		point.y = land.height_at(point.x, point.z)
-		var distance: float = point.distance_to(positions[id]) * (.5 if plants.fallen[p] else 1.0)
+		var cover := (
+			1.0
+			if plants.fallen[p]
+			else clampf(plant_trait.crown_radius_m * plants.size[p] / 1.5, .15, 1)
+		)
+		if plant_trait.growth_form in [&"shrub", &"dwarf_shrub"]:
+			cover = minf(1, cover * 1.6)
+		var distance: float = point.distance_to(positions[id]) / (.2 + cover)
 		if _dry(point, d) and distance < score:
 			best = point
 			score = distance
@@ -2120,3 +2139,37 @@ func _home_action(id: int, dt: float, event_time: float, d: ForestAnimalDefiniti
 		_set_action(id, "shelter", event_time)
 		life_records[id].rested_s += dt
 		fatigue[id] = maxf(0, fatigue[id] - dt / d.resting_bout_s)
+
+
+func home_quality(id: int) -> float:
+	var d: ForestAnimalDefinition = definitions[species[id]]
+	var point := home_positions[id]
+	if not _dry(point, d):
+		return 0.0
+	var quality := 0.0
+	for p in _nearby(point, 6.0):
+		var plant_trait: ForestPlantDefinition = land.settings.plants[plants.species[p]]
+		var distance := Vector2(point.x, point.z).distance_to(
+			Vector2(plants.positions[p].x, plants.positions[p].z)
+		)
+		if plants.fallen[p] and plants.dead_c[p] > .01 and distance < 2.5:
+			quality = maxf(quality, .9 * (1 - distance / 5))
+		elif (
+			plants.alive[p]
+			and plant_trait.reference_height_m * plants.size[p] >= d.cover_minimum_height_m
+		):
+			var radius := maxf(1, plant_trait.crown_radius_m * plants.size[p])
+			if distance < radius + 1:
+				quality = maxf(quality, clampf(1 - distance / (radius + 1.5), 0, 1))
+	return quality
+
+
+func needs_weather_shelter(id: int) -> bool:
+	if habitat == null:
+		return false
+	var d: ForestAnimalDefinition = definitions[species[id]]
+	var local: Dictionary = habitat.climate_at(positions[id])
+	return (
+		local.get("wind_m_s", 0.0) > d.shelter_wind_m_s
+		or local.get("rain_fraction", 0.0) > d.shelter_rain_fraction
+	)

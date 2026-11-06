@@ -13,7 +13,7 @@ python - <<'PY'
 from pathlib import Path
 for name in ('dense-bins-check.json', 'fungi-maps/report.json', 'fungi-maps/headless-report.json', 'spring-check.json', 'water-chunks-check.json', 'timeline-debt-check.json', 'animal-fastpath-check.json', 'native-plant-light-check.json', 'herb-geometry-check.json', 'fauna-geometry-check.json', 'bird-flight-check.json', 'terrain-upgrade-check.json', 'wind-check.json', 'spatial-rain-check.json', 'fronts-check.json'):
     Path('artifacts', name).unlink(missing_ok=True)
-for name in ('water-check.json', 'contracts.json', 'controls.json', 'ecology-check.json', 'fungi-check.json', 'understory-check.json', 'animals-check.json', 'population-check.json', 'animal-behaviour-check.json', 'fungus-pick-check.json', 'observation-check.json', 'world-check.json', 'ecosystem-check.json', 'worker-check.json', 'weather-habitat-check.json', 'initial-deadwood-check.json', 'animal-motion-check.json', 'food-web-check.json', 'place-memory-check.json', 'soil-layers-check.json', 'soil-layers-controls.json', 'boars-check.json', 'detail-distance-check.json', 'site-surface-check.json'):
+for name in ('water-check.json', 'contracts.json', 'controls.json', 'ecology-check.json', 'fungi-check.json', 'understory-check.json', 'animals-check.json', 'population-check.json', 'animal-behaviour-check.json', 'fungus-pick-check.json', 'observation-check.json', 'world-check.json', 'ecosystem-check.json', 'worker-check.json', 'weather-habitat-check.json', 'initial-deadwood-check.json', 'animal-motion-check.json', 'food-web-check.json', 'place-memory-check.json', 'soil-layers-check.json', 'soil-layers-controls.json', 'boars-check.json', 'detail-distance-check.json', 'site-surface-check.json', 'wild-understory-check.json'):
     Path('artifacts', name).unlink(missing_ok=True)
 PY
 timeout 45 ./tools/run.sh --headless --script res://tools/check_spring.gd > artifacts/spring-check.log 2>&1
@@ -42,6 +42,7 @@ timeout 45 ./tools/run.sh --headless --script res://tools/check_animal_spawn.gd 
 timeout 45 ./tools/run.sh --headless --script res://tools/check_population.gd > artifacts/population-check.log 2>&1
 timeout 45 ./tools/run.sh --headless --script res://tools/check_animal_behaviour.gd > artifacts/animal-behaviour-check.log 2>&1
 timeout 45 ./tools/run.sh --headless --script res://tools/check_weather_habitat.gd > artifacts/weather-habitat-check.log 2>&1
+timeout 60 ./tools/run.sh --headless --script res://tools/check_wild_understory.gd > artifacts/wild-understory-check.log 2>&1
 timeout 45 ./tools/run.sh --headless --script res://tools/check_initial_deadwood.gd > artifacts/initial-deadwood-check.log 2>&1
 timeout 45 ./tools/run.sh --headless --script res://tools/check_place_memory.gd > artifacts/place-memory-check.log 2>&1
 timeout 30 ./tools/run.sh --headless --script res://tools/check_soil_layers.gd > artifacts/soil-layers-check.log 2>&1
@@ -69,7 +70,7 @@ for name in ('canopy-check', 'plant-lod-check', 'dense-bins-check', 'animal-spaw
 for name in ('native-check', 'water-check', 'contracts', 'ecology-check', 'fungi-native-check', 'fungi-check', 'soil-native-check', 'understory-check', 'animals-check', 'observation-check', 'world-check', 'controls', 'ecosystem-check', 'worker-check'):
     result = json.loads((root / (name + '.json')).read_text())
     assert result.get('passed') is True, (name, result)
-for name in ('spring-check', 'population-check', 'animal-behaviour-check', 'fungus-pick-check', 'weather-habitat-check', 'animal-motion-check', 'food-web-check', 'place-memory-check', 'soil-layers-check', 'soil-layers-controls', 'boars-check', 'detail-distance-check', 'site-surface-check'):
+for name in ('spring-check', 'population-check', 'animal-behaviour-check', 'fungus-pick-check', 'weather-habitat-check', 'animal-motion-check', 'food-web-check', 'place-memory-check', 'soil-layers-check', 'soil-layers-controls', 'boars-check', 'detail-distance-check', 'site-surface-check', 'wild-understory-check'):
     result = json.loads((root / (name + '.json')).read_text())
     assert result.get('passed') is True, (name, result)
     assert 'ERROR:' not in (root / (name + '.log')).read_text()

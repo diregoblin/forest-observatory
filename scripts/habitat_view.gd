@@ -36,7 +36,7 @@ func _batch(node: MultiMeshInstance3D, mesh: Mesh, count: int, color: Color) -> 
 	node.multimesh = MultiMesh.new()
 	node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	node.multimesh.use_colors = true
-	node.multimesh.use_custom_data = node == bugs
+	node.multimesh.use_custom_data = node == bugs or node == homes
 	node.multimesh.mesh = mesh
 	node.multimesh.instance_count = count
 	node.multimesh.visible_instance_count = 0
@@ -70,12 +70,14 @@ func configure(model: ForestHabitat, camera: Camera3D, ground: Terrain3D = null)
 	var print_material := ShaderMaterial.new()
 	print_material.shader = preload("res://shaders/footprint.gdshader")
 	footprints.material_override = print_material
-	var entrance := SphereMesh.new()
-	entrance.radius = 1
-	entrance.height = .07
-	entrance.radial_segments = 10
-	entrance.rings = 3
-	_batch(homes, entrance, 256, Color(.10, .075, .045))
+	_batch(homes, ForestShelterMesh.build(), 256, Color.WHITE)
+	var shelter_material := ShaderMaterial.new()
+	shelter_material.shader = preload("res://shaders/shelter.gdshader")
+	shelter_material.set_shader_parameter(
+		"turf_albedo_height", load("res://art/ground-turf/albedo-height.png")
+	)
+	homes.material_override = shelter_material
+	homes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var root := CylinderMesh.new()
 	root.top_radius = 1
 	root.bottom_radius = 1
@@ -97,37 +99,33 @@ func refresh(climate: Dictionary) -> void:
 	_candidates = {bugs: [], footprints: [], homes: [], rootplates: []}
 	var t: float = climate.get("weather_time_s", 0.0)
 	set_weather_time(t)
-	var active: bool = (
-		float(climate.get("temperature_c", 15.0)) > 7
-		and climate.get("rain_fraction", 0.0) < .2
-		and climate.get("wind_m_s", 0.0) < 10
-	)
-	if active:
-		for k in ForestHabitat.GRID * ForestHabitat.GRID:
-			if habitat.insect_carbon(habitat.center(k)) < 1e-7:
-				continue
-			var point := habitat.center(k)
-			var which: int = habitat.insect_sites[k]
-			if which >= 0:
-				point = habitat.plants.positions[which]
-			var height := .08
-			if which >= 0:
-				var plant_trait: ForestPlantDefinition = habitat.plants.land.settings.plants[
-					habitat.plants.species[which]
-				]
-				height = (
-					.25
-					if habitat.plants.fallen[which]
-					else minf(2, plant_trait.reference_height_m * habitat.plants.size[which] * .8)
-				)
-			point.y += height
-			_candidates[bugs].append(
-				[
-					Transform3D(Basis.IDENTITY, point),
-					Color.WHITE,
-					Color(float(k), .45 if height > .1 else .12, 0, 0)
-				]
+	for k in ForestHabitat.GRID * ForestHabitat.GRID:
+		if habitat.insect_carbon(habitat.center(k)) < 1e-7:
+			continue
+		var point := habitat.center(k)
+		if ForestHabitat.insect_activity(habitat.climate_at(point, climate)) < .12:
+			continue
+		var which: int = habitat.insect_sites[k]
+		if which >= 0:
+			point = habitat.plants.positions[which]
+		var height := .08
+		if which >= 0:
+			var plant_trait: ForestPlantDefinition = habitat.plants.land.settings.plants[
+				habitat.plants.species[which]
+			]
+			height = (
+				.25
+				if habitat.plants.fallen[which]
+				else minf(2, plant_trait.reference_height_m * habitat.plants.size[which] * .8)
 			)
+		point.y += height
+		_candidates[bugs].append(
+			[
+				Transform3D(Basis.IDENTITY, point),
+				Color.WHITE,
+				Color(float(k), .45 if height > .1 else .12, 0, 0)
+			]
+		)
 	var geometry_cache := {}
 	for track in habitat.tracks:
 		var point: Vector3 = track.position
@@ -149,14 +147,30 @@ func refresh(climate: Dictionary) -> void:
 		var point := habitat.animals.home_positions[id]
 		if not habitat.animals._dry(point, d):
 			continue
-		var radius := maxf(.12, d.selection_radius_m * .7)
+		var burrow := d.shelter_form == "burrow"
+		var radius := d.shelter_radius_m
+		point.y = _surface_height(point)
+		var normal := (
+			Vector3(
+				(
+					_surface_height(point - Vector3(.3, 0, 0))
+					- _surface_height(point + Vector3(.3, 0, 0))
+				),
+				.6,
+				(
+					_surface_height(point - Vector3(0, 0, .3))
+					- _surface_height(point + Vector3(0, 0, .3))
+				)
+			)
+			. normalized()
+		)
+		var angle := fposmod(point.x * 1.71 + point.z * 2.39, TAU)
+		var basis := Basis(Quaternion(Vector3.UP, normal)) * Basis(Vector3.UP, angle)
 		_candidates[homes].append(
 			[
-				Transform3D(
-					Basis.from_scale(Vector3(radius, 1, radius * .75)), point + Vector3.UP * .01
-				),
+				Transform3D(basis.scaled(Vector3.ONE * radius), point + Vector3.UP * .015),
 				Color.WHITE,
-				Color()
+				Color(1 if burrow else 0, 0, 0, 0)
 			]
 		)
 	for id in habitat.plants.species.size():
@@ -244,7 +258,7 @@ func advance_display() -> void:
 				break
 			node.multimesh.set_instance_transform(count, pose)
 			node.multimesh.set_instance_color(count, record[1])
-			if node == bugs:
+			if node == bugs or node == homes:
 				node.multimesh.set_instance_custom_data(count, record[2])
 			count += 1
 		node.multimesh.visible_instance_count = count
@@ -268,13 +282,15 @@ func _sounds(climate: Dictionary) -> void:
 		last_seen_positions[id] = a.positions[id]
 		if not ready or not a.alive[id] or a.positions[id].distance_to(observer.position) > 35:
 			continue
+		var local := habitat.climate_at(a.positions[id], climate)
 		var bird: bool = a.definitions[a.species[id]].flight_height_m > 0
 		var singing: bool = (
 			bird
-			and a.actions[id] not in ["sleep", "flee", "eat"]
+			and a.actions[id] not in ["sleep", "flee", "eat", "seek_cover", "shelter"]
 			and climate.get("hour", 12.0) > 4
 			and climate.get("hour", 12.0) < 20
-			and climate.get("rain_fraction", 0.0) < .15
+			and local.get("rain_fraction", 0.0) < .15
+			and local.get("wind_m_s", 0.0) < 10
 		)
 		if not singing and not moved:
 			continue

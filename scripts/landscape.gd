@@ -4,6 +4,7 @@ extends RefCounted
 var settings: ForestSettings
 var noise := FastNoiseLite.new()
 var habitat_noise := FastNoiseLite.new()
+var understory_noise := FastNoiseLite.new()
 var ravine_head_floor := 0.0
 var ravine_mouth_floor := 0.0
 var ravine_branches: Array[Vector4] = []
@@ -17,6 +18,9 @@ func _init(config: ForestSettings) -> void:
 	habitat_noise.seed = settings.seed + 2153
 	habitat_noise.frequency = 3.8 / settings.extent
 	habitat_noise.fractal_octaves = 2
+	understory_noise.seed = settings.seed + 7227
+	understory_noise.frequency = .075
+	understory_noise.fractal_octaves = 2
 	var head := spring_position()
 	var mouth := spring_mouth()
 	ravine_mouth_floor = _base_height(mouth.x, mouth.y)
@@ -225,3 +229,7 @@ func bank_exposure(x: float, z: float) -> float:
 		* .5
 	)
 	return smoothstep(.5, 2.5, incision) * smoothstep(.3, .85, gradient.length())
+
+
+func understory_patch(x: float, z: float) -> float:
+	return smoothstep(-.35, .3, understory_noise.get_noise_2d(x, z))

@@ -433,5 +433,20 @@
       0.150780674815178,
       0.301561349630356
     ]
+  },
+  "wood_small_reed": {
+    "center_y": 0.748178541660309,
+    "layers": [
+      "wood_small_reed-stem.png",
+      "wood_small_reed-leaf.png",
+      "wood_small_reed-stem-normal.png",
+      "wood_small_reed-leaf-normal.png"
+    ],
+    "mesh_hash": 215808747,
+    "normal_encoding": "linear view-space XYZ, RGBA8; camera +Z, baked yaw n*pi/2",
+    "size": [
+      1.88643599152565,
+      3.7728719830513
+    ]
   }
 }

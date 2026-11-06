@@ -29,6 +29,7 @@ home_range_m = 65.0
 cover_minimum_height_m = 1.0
 selection_radius_m = 0.85
 selection_height_m = 1.25
+shelter_radius_m = 1.0
 shelter_kind = "лежка в подлеске"
 fruit_diet = true
 vegetation_fallback = true

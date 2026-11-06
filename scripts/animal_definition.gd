@@ -32,6 +32,10 @@ extends Resource
 @export var gait := "walk"
 @export var home_range_m := 55.0
 @export var shelter_kind := "лёжка"
+@export_enum("bed", "burrow", "roost") var shelter_form := "bed"
+@export var shelter_radius_m := .55
+@export var shelter_wind_m_s := 12.0
+@export_range(0, 1) var shelter_rain_fraction := .35
 @export var fruit_diet := false
 @export var vegetation_fallback := false  # Fruit eaters may also consume existing plant biomass.
 @export var rooting_pressure_day := 0.0  # Disturbance/day spent successfully feeding on the ground.
@@ -110,6 +114,10 @@ func validate() -> void:
 	assert(feeding_bout_s > 0 and resting_bout_s > 0 and surveying_bout_s > 0)
 	assert(excursion_distance_m > bite_reach_m and excursion_distance_m < sense_radius_m)
 	assert(home_range_m >= sense_radius_m and flight_height_m >= 0)
+	assert(shelter_form in ["bed", "burrow", "roost"])
+	assert(is_finite(shelter_radius_m) and shelter_radius_m > 0)
+	assert(is_finite(shelter_wind_m_s) and shelter_wind_m_s > 0)
+	assert(shelter_rain_fraction > 0 and shelter_rain_fraction <= 1)
 	assert(is_finite(rooting_pressure_day) and rooting_pressure_day >= 0)
 	assert(rooting_pressure_day == 0 or flight_height_m == 0)
 	assert(swim_speed_fraction > 0 and swim_speed_fraction <= 1 and swim_cost_multiplier >= 1)

@@ -71,7 +71,7 @@ func _run() -> void:
 				"card_vertices": cards
 			}
 		)
-	assert(records.size() == 10)
+	assert(records.size() == 11)
 	FileAccess.open("res://artifacts/herb-geometry-check.json", FileAccess.WRITE).store_string(
 		JSON.stringify({"passed": true, "species": records, "identity_independent": true}, "  ")
 	)

@@ -128,23 +128,43 @@ func _init(l: ForestLandscape, shared_soil: ForestSoil = null) -> void:
 			definition.initial_age_years.x, definition.initial_age_years.y
 		)
 		_append(selected, Vector3(x, l.height_at(x, z) - .1, z), initial_size, initial_age)
-	# Additional finite herb/grass patches on open sites, using the existing
+	# Additional finite understory patches throughout the mosaic, using the existing
 	# placement budget, not a second unaccounted grass or food reservoir.
 	for attempt in mini(l.settings.grass_attempts, l.settings.tree_attempts * 3):
 		var x := rng.randf_range(12, l.settings.extent - 12)
 		var z := rng.randf_range(12, l.settings.extent - 12)
+		# Concentrate the same finite planting budget into irregular forest thickets.
+		# Jittered centres and variable compression leave gaps between stands.
+		if l.habitat_at(x, z).x > .5:
+			var cell := Vector2(floor(x / 24.0), floor(z / 24.0))
+			var center := (cell + Vector2.ONE * .5) * 24.0
+			var delta := Vector2(x, z) - center
+			center += (
+				Vector2(sin(cell.dot(Vector2(2.7, 4.3))), cos(cell.dot(Vector2(5.1, 1.9)))) * 4.0
+			)
+			var compression := lerpf(.30, .65, 1.0 - l.understory_patch(center.x, center.y))
+			var clustered := center + delta * compression
+			x = clampf(clustered.x, 12, l.settings.extent - 12)
+			z = clampf(clustered.y, 12, l.settings.extent - 12)
 		var site := l.habitat_at(x, z)
-		if rng.randf() > site.y * .75 + site.z:
+		var patch := l.understory_patch(x, z)
+		if rng.randf() > site.y * .85 + site.z + site.x * (.08 + .75 * patch):
 			continue
 		var weights := PackedFloat64Array()
 		var total_weight := 0.0
 		for d in definitions:
 			var weight: float = d.weight * d.initial_habitat_weights.dot(site)
 			if (
-				d.growth_form not in [&"herb", &"grass"]
+				d.growth_form == &"tree"
 				or l.watercourse_distance(x, z) < d.minimum_channel_distance
 			):
 				weight = 0
+			if d.growth_form == &"shrub":
+				weight *= site.x * (.3 + 4 * patch) + site.y * patch * 1.5 + site.z * .7
+			elif d.growth_form == &"dwarf_shrub":
+				weight *= .4 + 2.5 * site.x * patch
+			elif d.growth_form == &"grass":
+				weight *= .4 + 4 * (site.y + site.z) * (.3 + patch)
 			weights.append(weight)
 			total_weight += weight
 		if total_weight <= 0 or species.size() >= MAX_INDIVIDUALS:

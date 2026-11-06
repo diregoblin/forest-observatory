@@ -5,8 +5,8 @@ extends Node3D
 ## No model reads, RNG, food reserves, growth or entries in world saves.
 const TILE_M := 8.0
 const GRID := 26
-const TILE_RADIUS := 5
-const VIEW_M := 36.0
+const TILE_RADIUS := 6
+const VIEW_M := 44.0
 const MID_M := 20.0
 const FAR_M := 28.0
 
@@ -21,6 +21,7 @@ var card_mesh: ArrayMesh
 var detail_meshes: Array[ArrayMesh] = []
 var material := ShaderMaterial.new()
 var cached_parameters := {}
+var blade_mode := true
 
 
 func configure(
@@ -41,7 +42,7 @@ func configure(
 	material.set_shader_parameter("mid_distance", MID_M)
 	material.set_shader_parameter("far_distance", FAR_M)
 	card_mesh = _mesh()
-	detail_meshes = [card_mesh, _mesh(2), _mesh(1)]
+	set_blade_mode(true)
 	for z in range(-TILE_RADIUS, TILE_RADIUS + 1):
 		for x in range(-TILE_RADIUS, TILE_RADIUS + 1):
 			tile_offsets.append(Vector2i(x, z))
@@ -83,6 +84,9 @@ func _process(_dt: float) -> void:
 	visible = visible and not terrain.material.get_shader_param("soil_layer_enabled")
 	if not visible:
 		return
+	_parameter("understory_current", terrain.understory_current)
+	_parameter("understory_previous", terrain.understory_previous)
+	_parameter("shelter_clearance", terrain.shelter_clearance)
 	for key in [
 		"ecology_current",
 		"ecology_previous",
@@ -173,10 +177,55 @@ func _patch(key: Vector2i) -> MultiMeshInstance3D:
 			mm.set_instance_color(slot, Color(shade, shade, shade, 1))
 			mm.set_instance_custom_data(slot, Color(random.randf(), 0, 0, 0))
 			bounds = AABB(point, Vector3.ONE * .01) if slot == 0 else bounds.expand(point)
-	mm.custom_aabb = bounds.grow(.6)
+	mm.custom_aabb = bounds.grow(3.6)
 	node.multimesh = mm
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.visibility_range_end = VIEW_M + TILE_M
 	add_child(node)
 	return node
+
+
+func set_blade_mode(enabled: bool) -> void:
+	blade_mode = enabled
+	detail_meshes.assign(
+		(
+			[_blade_mesh(3), _blade_mesh(2), _blade_mesh(1)]
+			if enabled
+			else [card_mesh, _mesh(2), _mesh(1)]
+		)
+	)
+	material.set_shader_parameter("geometric_blades", enabled)
+
+
+static func _blade_mesh(blades := 3) -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for blade in blades:
+		var angle := blade * 2.39996
+		var right := Vector3(cos(angle), 0, sin(angle))
+		var forward := Vector3(-sin(angle), 0, cos(angle))
+		var center := right * .065
+		for segment in 4:
+			for corner in [
+				Vector2(0, 0),
+				Vector2(1, 1),
+				Vector2(1, 0),
+				Vector2(0, 0),
+				Vector2(0, 1),
+				Vector2(1, 1)
+			]:
+				var t: float = (segment + corner.y) / 4.0
+				var width: float = .028 * (1 - t * .96)
+				var point: Vector3 = (
+					center
+					+ Vector3.UP * t * .4
+					+ forward * t * t * .13
+					+ right * ((corner.x - .5) * width)
+				)
+				surface.set_normal((forward + Vector3.UP * .35).normalized())
+				surface.set_uv(Vector2(corner.x, 1 - t))
+				surface.set_uv2(Vector2(blade, 0))
+				surface.add_vertex(point)
+	surface.index()
+	return surface.commit()

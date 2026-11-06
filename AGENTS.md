@@ -121,7 +121,7 @@ Do not format or patch the third-party addon as part of an application change.
   on the same cutout/tag path. Duplicate source Images before generating
   mipmaps: the headless/Dummy renderer can return a shared source Image and
   otherwise invalidate subsequent species' visual hashes. `check_canopy` and
-  `check_plant_lod` cover source immutability and all 29 LoDs after a rebuild.
+  `check_plant_lod` cover source immutability and all 30 LoDs after a rebuild.
 
 - Grass cards use UV2.x for the crossed-plane index (not the plant canopy
   convention). Fade departing planes before changing a patch's shared mesh.
