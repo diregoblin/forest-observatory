@@ -8,14 +8,22 @@ uniform vec3 fall_direction = vec3(.1,-1,.05);
 #include "res://shaders/forest_wind.gdshaderinc"
 uniform sampler2D wind_ground : filter_linear, repeat_disable;
 uniform bool wind_ground_enabled = false;
-float hash(float v) { return fract(sin(v * 127.1 + 311.7) * 43758.5453); }
+// PCG keeps emission counters integer: sin(float(NUMBER) * ...) loses
+// precision on the GPU and collapses later drops into repeated positions.
+float drop_random(inout uint state) {
+	state = state * 747796405u + 2891336453u;
+	uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+	return float(((word >> 22u) ^ word) >> 8u) * (1.0 / 16777216.0);
+}
 void start() {
-	float id = float(NUMBER) + float(RANDOM_SEED % 10000u);
+	uint state = NUMBER ^ RANDOM_SEED;
+	float x = drop_random(state);
+	float y = drop_random(state);
+	float z = drop_random(state);
 	TRANSFORM = EMISSION_TRANSFORM;
-	TRANSFORM[3].xyz += vec3(hash(id)*44.0-22.0, hash(id+7.0)*24.0-12.0,
-		hash(id+19.0)*44.0-22.0);
-	VELOCITY = normalize(fall_direction) * fall_speed * mix(.85,1.15,hash(id+29.0));
-	CUSTOM.x = hash(id+43.0);
+	TRANSFORM[3].xyz += vec3(x*44.0-22.0, y*24.0-12.0, z*44.0-22.0);
+	VELOCITY = normalize(fall_direction) * fall_speed * mix(.85,1.15,drop_random(state));
+	CUSTOM.x = drop_random(state);
 	COLOR = vec4(1);
 }
 void process() {
