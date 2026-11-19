@@ -33,6 +33,7 @@ protected:
         ClassDB::bind_method(D_METHOD("deposit","position","amount","organic"),&ForestSoilNative::deposit);
         ClassDB::bind_method(D_METHOD("withdraw","position","amount","organic"),&ForestSoilNative::withdraw);
         ClassDB::bind_method(D_METHOD("withdraw_many","positions","amounts","organic"),&ForestSoilNative::withdraw_many);
+        ClassDB::bind_method(D_METHOD("transport","from","to","fraction"),&ForestSoilNative::transport);
         ClassDB::bind_method(D_METHOD("sample","position"),&ForestSoilNative::sample);
         ClassDB::bind_method(D_METHOD("deposit_elements","position","carbon","nitrogen","phosphorus","organic"),&ForestSoilNative::deposit_elements);
         ClassDB::bind_method(D_METHOD("deposit_elements_many","positions","carbon","nitrogen","phosphorus","organic"),&ForestSoilNative::deposit_elements_many);
@@ -82,6 +83,10 @@ public:
         std::vector<double> n(positions.size()),p(positions.size());
         for(int64_t i=0;i<positions.size();++i){auto *c=core.at(positions[i].x,positions[i].z);if(!c)continue;const double r=ratios[c];const auto amount=core.withdraw(positions[i].x,positions[i].z,{0,nitrogen[i]*r,phosphorus[i]*r});n[i]=amount.n;p[i]=amount.p;}
         result["nitrogen"]=pack(n);result["phosphorus"]=pack(p);return result;
+    }
+    bool transport(const PackedInt32Array &from,const PackedInt32Array &to,const PackedFloat64Array &fraction) {
+        std::vector<int> a,b;for(int v:from)a.push_back(v);for(int v:to)b.push_back(v);
+        return core.transport(a,b,unpack(fraction));
     }
     bool initialize_pattern(const PackedFloat64Array &ow,const PackedFloat64Array &mw,const PackedFloat64Array &sf) { return core.initialize_pattern(unpack(ow),unpack(mw),unpack(sf)); }
     // Read-only kg element / m², projected from the actual non-overlapping owners.

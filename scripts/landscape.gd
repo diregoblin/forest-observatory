@@ -5,6 +5,7 @@ var settings: ForestSettings
 var noise := FastNoiseLite.new()
 var habitat_noise := FastNoiseLite.new()
 var understory_noise := FastNoiseLite.new()
+var surface_delta := PackedFloat64Array()  # Model-owned bed change, metres.
 var ravine_head_floor := 0.0
 var ravine_mouth_floor := 0.0
 var ravine_branches: Array[Vector4] = []
@@ -53,6 +54,15 @@ func habitat_at(x: float, z: float) -> Vector4:
 	var sand := (1.0 - smoothstep(7, 23, distance)) * shore_patch
 	var meadow := (1.0 - smoothstep(25, 55, distance)) * (1.0 - sand)
 	var forest := (1.0 - sand - meadow) * (1.0 - opening)
+	if settings.scenario_id == "wasteland":
+		forest *= .06
+		meadow *= .15
+		sand = maxf(sand, .72 * (1.0 - wetland_weight(x, z)))
+		forest = minf(forest, 1.0 - sand - meadow)
+	var wet := wetland_weight(x, z)
+	meadow = lerpf(meadow, 1.0, wet)
+	forest *= 1.0 - wet
+	sand *= 1.0 - wet
 	return Vector4(forest, maxf(0, 1.0 - forest - meadow - sand), meadow, sand)
 
 
@@ -89,7 +99,48 @@ func channel_x(z: float) -> float:
 	)
 
 
+func wetland_center() -> Vector2:
+	var z := settings.extent * .76
+	return Vector2(channel_x(z) - 27, z)
+
+
+func wetland_weight(x: float, z: float) -> float:
+	if not settings.wetland_enabled:
+		return 0.0
+	var q := (Vector2(x, z) - wetland_center()) / Vector2(28, 42)
+	return 1.0 - smoothstep(.4, 1.0, q.length())
+
+
+func offset_at(x: float, z: float) -> float:
+	if surface_delta.is_empty():
+		return 0.0
+	var n := settings.water_resolution
+	var q := Vector2(x, z) / settings.extent * n - Vector2(.5, .5)
+	var cell := Vector2i(q.floor())
+	var f := q - q.floor()
+	var a := clampi(cell.y, 0, n - 1) * n
+	var b := clampi(cell.y + 1, 0, n - 1) * n
+	var left := clampi(cell.x, 0, n - 1)
+	var right := clampi(cell.x + 1, 0, n - 1)
+	return lerpf(
+		lerpf(surface_delta[a + left], surface_delta[a + right], f.x),
+		lerpf(surface_delta[b + left], surface_delta[b + right], f.x),
+		f.y
+	)
+
+
 func height_at(x: float, z: float) -> float:
+	var h := _fixed_height(x, z)
+	if settings.wetland_enabled:
+		var c := wetland_center()
+		var stage := _base_height(channel_x(c.y), c.y) + .5
+		var q := ((Vector2(x, z) - c) / Vector2(28, 42)).length()
+		var bowl := stage - .24 + .26 * pow(q, 4)
+		h = lerpf(h, minf(h, bowl), 1.0 - smoothstep(.8, 1.12, q))
+	return h + offset_at(x, z)
+
+
+func _fixed_height(x: float, z: float) -> float:
 	var base := _base_height(x, z)
 	if not settings.spring_enabled:
 		return base
@@ -191,6 +242,9 @@ func ground_color(x: float, z: float) -> Color:
 	var grass := Color(0.31, 0.38, 0.19).lerp(Color(0.47, 0.47, 0.29), n)
 	var earth := Color(0.31, 0.29, 0.21)
 	var color := earth.lerp(grass, smoothstep(7.0, 19.0, d))
+	if settings.scenario_id == "wasteland":
+		color = Color(.40, .35, .26).lerp(Color(.50, .45, .34), n)
+	color = color.lerp(Color(.22, .25, .16), wetland_weight(x, z))
 	if settings.spring_enabled:
 		var incision := maxf(0, _base_height(x, z) - height_at(x, z))
 		var bare := smoothstep(1.4, 4.5, incision) * (.65 + .35 * n)

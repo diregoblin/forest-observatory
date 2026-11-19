@@ -1,6 +1,8 @@
 class_name ForestTerrainView
 extends Terrain3D
 
+var original_ground := PackedFloat64Array()
+var ground_image: Image
 var shelter_clearance: ImageTexture
 var traffic_texture: ImageTexture
 var rooting_texture: ImageTexture
@@ -70,11 +72,15 @@ func configure(land: ForestLandscape, camera: Camera3D) -> void:
 	var h := Image.create(
 		settings.terrain_resolution, settings.terrain_resolution, false, Image.FORMAT_RF
 	)
+	original_ground.resize(settings.terrain_resolution * settings.terrain_resolution)
 	var color := Image.create(
 		settings.terrain_resolution, settings.terrain_resolution, false, Image.FORMAT_RGBA8
 	)
 	for z in settings.terrain_resolution:
 		for x in settings.terrain_resolution:
+			original_ground[z * settings.terrain_resolution + x] = land.height_at(
+				x * terrain.vertex_spacing, z * terrain.vertex_spacing
+			)
 			h.set_pixel(
 				x,
 				z,
@@ -229,3 +235,16 @@ func refresh_traffic(habitat: ForestHabitat) -> void:
 	else:
 		rooting_texture.update(rooted)
 	material.set_shader_param("rooting_map", rooting_texture)
+
+
+func refresh_ground(land: ForestLandscape) -> void:
+	if land.surface_delta.is_empty():
+		return
+	var heights := ForestHydroNative.resample_ground(
+		original_ground,
+		land.surface_delta,
+		land.settings.water_resolution,
+		land.settings.terrain_resolution
+	)
+	ground_image = ForestFieldTexture.image(heights, land.settings.terrain_resolution)
+	data.import_images([ground_image, null, null], Vector3.ZERO, 0.0, 1.0)

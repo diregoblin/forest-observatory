@@ -30,3 +30,6 @@ if(FOREST_EXTENSION)
     CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/lib")
 endif()
+add_executable(restoration_checks restoration_checks.cpp)
+target_link_libraries(restoration_checks PRIVATE hydro_core)
+add_test(NAME restoration_checks COMMAND restoration_checks)

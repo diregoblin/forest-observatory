@@ -179,3 +179,13 @@ func _image(values: PackedFloat64Array) -> Image:
 
 func _texture(values: PackedFloat64Array) -> ImageTexture:
 	return ImageTexture.create_from_image(_image(values))
+
+
+func refresh_ground() -> void:
+	bed_image = _image(model.bed)
+	var bed_texture: ImageTexture = material_override.get_shader_parameter("bed_map")
+	bed_texture.update(bed_image)
+	var terrain := get_parent().get("terrain") as ForestTerrainView
+	if terrain != null and terrain.ground_image != null:
+		var ground_texture: ImageTexture = material_override.get_shader_parameter("ground_map")
+		ground_texture.update(terrain.ground_image)

@@ -8,6 +8,7 @@ native/build/hydro_checks > artifacts/native-check.json
 native/build/hydro_checks --benchmark > artifacts/native-benchmark.json
 native/build/fungi_checks > artifacts/fungi-native-check.json
 native/build/soil_checks > artifacts/soil-native-check.json
+native/build/restoration_checks > artifacts/restoration-native-check.json
 ./tools/run.sh --headless --editor --import --quit > artifacts/import.log 2>&1
 python - <<'PY'
 from pathlib import Path
@@ -63,6 +64,7 @@ timeout 90 ./tools/run.sh --headless -- --check-boars > artifacts/boars-check.lo
 timeout 90 ./tools/run.sh --headless -- --check-food-web > artifacts/food-web-check.log 2>&1
 timeout 90 ./tools/run.sh --headless -- --check-world > artifacts/world-check.log 2>&1
 timeout 90 ./tools/run.sh --headless -- --check-controls > artifacts/smoke.log 2>&1
+timeout 180 ./tools/run.sh --headless --script res://tools/check_restoration.gd > artifacts/restoration-check.log 2>&1
 python - <<'PY'
 import json
 from pathlib import Path
@@ -80,6 +82,9 @@ for name in ('alarm-trails-check', 'spring-check', 'population-check', 'animal-b
 for name in ('water-check.log', 'contracts.log', 'ecology-check.log', 'fungi-check.log', 'understory-check.log', 'animals-check.log', 'observation-check.log', 'world-check.log', 'smoke.log', 'ecosystem-check.log', 'worker-check.log'):
     log = (root / name).read_text()
     assert 'ERROR:' not in log, (name, log[-4000:])
+for name in ('restoration-native-check', 'restoration-wasteland-check'):
+    assert json.loads((root / (name + '.json')).read_text()).get('passed') is True
+assert 'ERROR:' not in (root / 'restoration-check.log').read_text()
 editor_log = (root / 'import.log').read_text()
 assert json.loads((root / 'fungi-maps/headless-report.json').read_text()).get('passed') is True
 assert 'FUNGI_MAPS ' in (root / 'fungi-maps-check.log').read_text()

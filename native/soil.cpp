@@ -98,6 +98,36 @@ bool Soil::advance(double seconds,const std::vector<double> &moisture,double tem
     }
     time_s+=seconds;return finite_state();
 }
+bool Soil::transport(const std::vector<int> &from,const std::vector<int> &to,const std::vector<double> &fraction) {
+    if(from.size()!=to.size()||from.size()!=fraction.size())return false;
+    std::vector<double> removed(n*n,0);
+    for(std::size_t e=0;e<from.size();++e) {
+        if(from[e]<0||from[e]>=n*n||to[e]<0||to[e]>=n*n||!std::isfinite(fraction[e])||fraction[e]<0)return false;
+        removed[from[e]]+=fraction[e];
+    }
+    for(double v:removed)if(v>1)return false;
+    // Gather every authoritative coarse/fine owner before any mutation. No
+    // sequential re-erosion of newly deposited material within this step.
+    std::vector<SoilCell> source(n*n),incoming(n*n);
+    auto gather=[&](const SoilCell &c,int k) {source[k].organic+=c.organic;source[k].labile+=c.labile;
+        source[k].mineral+=c.mineral;source[k].surface_c+=c.surface_c;};
+    for(int k=0;k<n*n;++k)gather(cells[k],k);
+    for(const auto &p:patches)for(int z=0;z<p.n;++z)for(int x=0;x<p.n;++x) {
+        int k=int((p.oz+(z+.5)*p.dx)/dx)*n+int((p.ox+(x+.5)*p.dx)/dx);gather(p.cells[z*p.n+x],k);
+    }
+    for(std::size_t e=0;e<from.size();++e) {
+        const auto &s=source[from[e]];auto &d=incoming[to[e]];double f=fraction[e];
+        d.organic+=s.organic*f;d.labile+=s.labile*f;d.mineral+=s.mineral*f;d.surface_c+=s.surface_c*f;
+    }
+    auto apply=[&](SoilCell &c,int k) {double keep=1-removed[k],a=c.area/(dx*dx);const auto &d=incoming[k];
+        c.organic=c.organic*keep+d.organic*a;c.labile=c.labile*keep+d.labile*a;
+        c.mineral=c.mineral*keep+d.mineral*a;c.surface_c=c.surface_c*keep+d.surface_c*a;};
+    for(int k=0;k<n*n;++k)apply(cells[k],k);
+    for(auto &p:patches)for(int z=0;z<p.n;++z)for(int x=0;x<p.n;++x) {
+        int k=int((p.oz+(z+.5)*p.dx)/dx)*n+int((p.ox+(x+.5)*p.dx)/dx);apply(p.cells[z*p.n+x],k);
+    }
+    return finite_state();
+}
 Elements Soil::total() const {Elements r;for(const auto &c:cells)r+=c.total();for(const auto &p:patches)for(const auto &c:p.cells)r+=c.total();return r;}
 bool Soil::finite_state() const {
     auto check=[](const SoilCell &c){return std::isfinite(c.area)&&c.area>=0&&std::isfinite(c.surface_c)&&c.surface_c>=0&&c.surface_c<=c.organic.c+1e-8&&valid(c.organic)&&valid(c.labile)&&valid(c.mineral)&&c.mineral.c==0;};

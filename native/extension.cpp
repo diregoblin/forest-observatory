@@ -44,6 +44,8 @@ Dictionary options(const forest::Parameters &p) {
     return d;
 }
 }
+#include "restoration.hpp"
+
 class ForestHydroNative : public RefCounted {
     GDCLASS(ForestHydroNative,RefCounted);
     forest::Hydro core;
@@ -52,6 +54,10 @@ protected:
         ClassDB::bind_method(D_METHOD("configure","size","cell_m","options","bed","depth","saturation","sources","groundwater"),&ForestHydroNative::configure,DEFVAL(PackedFloat64Array()));
         ClassDB::bind_method(D_METHOD("advance","seconds","raining"),&ForestHydroNative::advance);
         ClassDB::bind_method(D_METHOD("set_crests","east","south"),&ForestHydroNative::set_crests);
+        ClassDB::bind_method(D_METHOD("set_bed","elevation"),&ForestHydroNative::set_bed);
+        ClassDB::bind_method(D_METHOD("set_structure","factors"),&ForestHydroNative::set_structure);
+        ClassDB::bind_static_method("ForestHydroNative",D_METHOD("transport_soil","bed","depth","qx","qz","roots","cover","loose","seconds","cell_m","size"),&ForestHydroNative::transport_soil);
+        ClassDB::bind_static_method("ForestHydroNative",D_METHOD("resample_ground","base","offset","size","target"),&ForestHydroNative::resample_ground);
         ClassDB::bind_method(D_METHOD("fields"),&ForestHydroNative::fields);
         ClassDB::bind_method(D_METHOD("metrics"),&ForestHydroNative::metrics);
         ClassDB::bind_method(D_METHOD("snapshot"),&ForestHydroNative::snapshot);
@@ -104,9 +110,32 @@ public:
         core.crest_x=x; core.crest_z=z;
         return true;
     }
+    bool set_bed(const PackedFloat64Array &elevation) {
+        if(elevation.size()!=core.n*core.n) return false;
+        for(double v:elevation) if(!std::isfinite(v)) return false;
+        core.bed=unpack(elevation); return true;
+    }
+    bool set_structure(const PackedFloat64Array &factors) {
+        if(factors.size()!=core.n*core.n) return false;
+        for(double v:factors) if(!std::isfinite(v)||v<.1||v>4) return false;
+        core.infiltration_factor=unpack(factors); return true;
+    }
+    static Dictionary transport_soil(const PackedFloat64Array &bed,const PackedFloat64Array &depth,
+            const PackedFloat64Array &qx,const PackedFloat64Array &qz,const PackedFloat64Array &roots,
+            const PackedFloat64Array &cover,const PackedFloat64Array &loose,double dt,double dx,int n) {
+        const auto r=forest::soil_transport(unpack(bed),unpack(depth),unpack(qx),unpack(qz),
+            unpack(roots),unpack(cover),unpack(loose),dt,dx,n);
+        Dictionary d;if(!r.valid) return d;
+        PackedInt32Array from,to;for(int v:r.from)from.append(v);for(int v:r.to)to.append(v);
+        d["from"]=from;d["to"]=to;d["fraction"]=pack(r.fraction);d["loose"]=pack(r.loose);
+        d["moved_kg"]=r.moved_kg;return d;
+    }
+    static PackedFloat64Array resample_ground(const PackedFloat64Array &base,const PackedFloat64Array &offset,int n,int target) {
+        return pack(forest::resample_ground(unpack(base),unpack(offset),n,target));
+    }
     Dictionary fields() const {
         Dictionary d;
-        d["depth"]=pack(core.depth); d["top_water_m"]=pack(core.top);
+        d["bed"]=pack(core.bed); d["depth"]=pack(core.depth); d["top_water_m"]=pack(core.top);
         d["root_water_m"]=pack(core.root); d["pending_water_m"]=pack(core.pending);
         d["ground_water_m"]=pack(core.ground); d["seepage_m_s"]=pack(core.seepage_m_s);
         d["qx"]=pack(core.qx); d["qz"]=pack(core.qz);
@@ -138,7 +167,7 @@ public:
         FIELD(bed); FIELD(depth); FIELD(top); FIELD(root); FIELD(pending);
         FIELD(evaporation_demand); FIELD(qx); FIELD(qz); FIELD(crest_x); FIELD(crest_z);
         FIELD(ground); FIELD(seepage_m_s);
-        FIELD(source_weights);
+        FIELD(source_weights); FIELD(infiltration_factor);
 #undef FIELD
         PackedInt32Array cells; for(int k:core.sources) cells.append(k);
         d["sources"]=cells; return d;
@@ -191,6 +220,13 @@ public:
         for(double v:scalars) if(!std::isfinite(v) || v<0) return false;
         if(candidate.soil_elapsed_s>=candidate.p.soil_interval_s || !candidate.finite_state()) return false;
         if(std::abs(candidate.balance_error_m3())>1e-7*std::max(1.0,candidate.initial_m3+candidate.input_m3)) return false;
+        if(d.has("infiltration_factor")) {
+            if(d["infiltration_factor"].get_type()!=Variant::PACKED_FLOAT64_ARRAY) return false;
+            auto factors=unpack(PackedFloat64Array(d["infiltration_factor"]));
+            if(factors.size()!=candidate.bed.size())return false;
+            for(double v:factors)if(!std::isfinite(v)||v<.1||v>4)return false;
+            candidate.infiltration_factor=factors;
+        }
         core=std::move(candidate); return true;
     }
 };

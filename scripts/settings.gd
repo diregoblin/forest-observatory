@@ -1,6 +1,9 @@
 class_name ForestSettings
 extends Resource
 
+@export var scenario_id := "valley"
+@export var restoration_enabled := false
+@export var wetland_enabled := false
 @export var seed := 29017
 @export var extent := 512.0
 @export var terrain_resolution := 512

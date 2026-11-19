@@ -13,9 +13,9 @@ func _init(water: ForestWatershed) -> void:
 	var ok := native.configure(
 		water.resolution,
 		water.cell_size,
-		Vector3(2, .1, .008),
-		Vector3(0, .02, .002),
-		Vector3(.05, .0025, .0002)
+		Vector3(2, .1, .008) * (.12 if land.settings.scenario_id == "wasteland" else 1.0),
+		Vector3(0, .02, .002) * (.4 if land.settings.scenario_id == "wasteland" else 1.0),
+		Vector3(.05, .0025, .0002) * (.12 if land.settings.scenario_id == "wasteland" else 1.0)
 	)
 	assert(ok)
 	var noise := FastNoiseLite.new()

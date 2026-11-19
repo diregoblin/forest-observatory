@@ -5,7 +5,7 @@ extends Node3D
 const WORLD_SAVE := "user://observatory-world-v1.bin"
 
 # Composition root: model owns state, views read it, controls request changes.
-var settings: ForestSettings = load("res://data/forest.tres").duplicate(true)
+var settings: ForestSettings = ForestScenarios.settings()
 var ecology_clock := ForestEcologyClock.new(settings)
 var weather := ForestWeather.new(settings)
 var land := ForestLandscape.new(settings)
@@ -16,6 +16,17 @@ var trees := ForestTrees.new(land, soil)
 var fungi := ForestFungi.new(water, soil)
 var animals := ForestAnimals.new(land, trees, water, soil)
 var habitat := ForestHabitat.new(trees, water, soil, animals)
+var restoration: ForestRestoration
+var game_ui: ForestRestorationUI
+var restoration_views: Node3D
+var restoration_view_revision := -1
+var timelapse_active := false
+var timelapse_start_tick := 0
+var timelapse_target_tick := 0
+var timelapse_camera := Transform3D.IDENTITY
+var timelapse_walking := true
+var timelapse_was_paused := false
+var game_menu_was_paused := false
 var animals_view := ForestAnimalsView.new()
 var habitat_view := ForestHabitatView.new()
 var observation := ForestObservation.new(land)
@@ -100,6 +111,8 @@ func _ready() -> void:
 		if arg == "--understory-check":
 			understory_check = true
 	settings.validate()
+	if settings.restoration_enabled:
+		restoration = ForestRestoration.new(water, soil, trees)
 	trees.mycorrhiza = fungi
 	trees.habitat = habitat
 	animals.habitat = habitat
@@ -171,7 +184,7 @@ func _ready() -> void:
 	dam_view.configure(barrier, settings.dam_height)
 	add_child(hud)
 	hud.configure(settings, animals.definitions)
-	camera.input_blocked = hud.camera_controls_blocked
+	camera.input_blocked = _camera_controls_blocked
 	camera.walking_changed.connect(hud.set_walking)
 	hud.style_button.visible = painterly_style.debug_controls_enabled
 	hud.volumetric_button.set_pressed_no_signal(atmosphere.volumetric_enabled)
@@ -221,6 +234,9 @@ func _ready() -> void:
 	)
 	_refresh_hud()
 	camera.view(1)
+	if restoration != null:
+		_configure_game()
+
 	if fungi_check:
 		paused = true
 		hud.set_paused(true)
@@ -265,6 +281,8 @@ func _ready() -> void:
 		add_child(probe)
 		probe.start.call_deferred(self)
 	if DisplayServer.get_name() == "headless":
+		if get_tree().has_meta(&"forest_fixture"):
+			return
 		if OS.get_cmdline_user_args().has("--check-fungi-maps"):
 			return  # The standalone map check owns its asynchronous scene lifetime.
 		if OS.get_cmdline_user_args().has("--probe-habitat-year"):
@@ -289,6 +307,9 @@ func _ready() -> void:
 
 
 func _process(dt: float) -> void:
+	if timelapse_active:
+		_process_timelapse(dt)
+		return
 	var frame_started := Time.get_ticks_usec()
 	vegetation.advance_weather(0.0 if paused else dt)
 	vegetation.wind.apply(atmosphere.rain_particles.process_material)
@@ -389,6 +410,8 @@ func _process(dt: float) -> void:
 		if model_thread.start(_coupled_tick.bind(climate)) != OK:
 			model_work_active = false
 			_coupled_tick(climate)
+	if restoration != null and not model_work_active:
+		_sync_restoration_views()
 	last_process_usec = Time.get_ticks_usec() - frame_started
 
 
@@ -528,10 +551,24 @@ func _coupled_tick(climate: Dictionary) -> void:
 	mark = Time.get_ticks_usec()
 	groundcover.step(biological_dt, water)
 	profile.groundcover = Time.get_ticks_usec() - mark
+	if restoration != null:
+		restoration.step(settings.ecology_step_s, groundcover.biomass)
 	tick_profile_usec = profile
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if timelapse_active or (restoration != null and _camera_controls_blocked()):
+		return
+	if (
+		restoration != null
+		and event is InputEventMouseButton
+		and event.pressed
+		and event.button_index == MOUSE_BUTTON_LEFT
+		and game_ui.tool != "observe"
+	):
+		_apply_game_tool(event.position)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if hud.soil_layers.visible:
 			return
@@ -840,7 +877,7 @@ func _refresh_observation() -> void:
 
 func _world_models() -> Dictionary:
 	# Dependency order matters for both a load and its rollback.
-	return {
+	var models := {
 		"water": water.native,
 		"soil": soil,
 		"plants": trees,
@@ -850,10 +887,13 @@ func _world_models() -> Dictionary:
 		"animals": animals,
 		"habitat": habitat
 	}
+	if restoration != null:
+		models["restoration"] = restoration
+	return models
 
 
 func _world_configuration() -> Dictionary:
-	return {
+	var configuration := {
 		"seed": settings.seed,
 		"landscape_revision": 3,
 		"spring":
@@ -872,9 +912,14 @@ func _world_configuration() -> Dictionary:
 		"year_multiplier": settings.year_speed_multiplier,
 		"step": settings.ecology_step_s
 	}
+	if restoration != null:
+		configuration["restoration"] = {"version": 1, "scenario": settings.scenario_id}
+	return configuration
 
 
 func _world_snapshot() -> Dictionary:
+	if timelapse_active:
+		_cancel_timelapse()
 	_finish_model_work(true)
 	# A saved follow anchor and camera must refer to the same committed view.
 	if use_model_worker and not presentation_frames.is_empty():
@@ -886,7 +931,8 @@ func _world_snapshot() -> Dictionary:
 		_world_models(),
 		_world_configuration(),
 		{
-			"paused": paused,
+			"paused":
+			game_menu_was_paused if restoration != null and hud.options_overlay.visible else paused,
 			"sim_speed": sim_speed,
 			"raining": water.raining,
 			"barrier": barrier_enabled,
@@ -913,6 +959,8 @@ func _world_snapshot() -> Dictionary:
 # Explicit preflight rejection is the atomic-load contract.
 # gdlint: disable=max-returns
 func _restore_world(state: Dictionary) -> bool:
+	if timelapse_active:
+		_cancel_timelapse()
 	_finish_model_work(true)
 	var scene: Variant = state.get("scene")
 	if not scene is Dictionary:
@@ -986,6 +1034,11 @@ func _restore_world(state: Dictionary) -> bool:
 	water.barriers.clear()
 	if barrier_enabled:
 		water.barriers.append(barrier)
+	if restoration != null:
+		for b in restoration.barriers:
+			water.barriers.append(restoration.obstacle_from(b))
+		restoration_view_revision = -1
+		_sync_restoration_views(true)
 	paused = scene.paused
 	sim_speed = scene.sim_speed
 	season_preview = scene.season_preview
@@ -1079,9 +1132,59 @@ func _compatible_world_state(state: Dictionary) -> bool:
 		if not models.get(key) is Dictionary:
 			return false
 	var reference: Dictionary = water.native.snapshot()
-	for field in ["bed", "sources", "source_weights", "options"]:
+	for field in (
+		["bed", "sources", "source_weights", "options"]
+		if restoration == null
+		else ["sources", "source_weights", "options"]
+	):
 		if models.water.get(field) != reference[field]:
 			return false
+	if restoration != null:
+		if not models.get("restoration") is Dictionary or not restoration.valid(models.restoration):
+			return false
+		var mobile: PackedFloat64Array = models.restoration.loose
+		var saved_bed: Variant = models.water.get("bed")
+		if not saved_bed is PackedFloat64Array or saved_bed.size() != mobile.size():
+			return false
+		for k in mobile.size():
+			var expected_bed := (
+				restoration.base_bed[k]
+				+ (mobile[k] - restoration.INITIAL_LOOSE) / restoration.BULK_DENSITY
+			)
+			if not is_finite(saved_bed[k]) or absf(saved_bed[k] - expected_bed) > 1e-9:
+				return false
+		if not _same_time(models.restoration.elapsed_s, models.water.get("time_s", -1)):
+			return false
+		if models.restoration.step_count != models.clock.get("ticks"):
+			return false
+		var obstacles: Array[ForestBarrier] = []
+		if state.scene.barrier:
+			obstacles.append(barrier)
+		for b in models.restoration.barriers:
+			obstacles.append(restoration.obstacle_from(b))
+		var crests := ForestWatershed.crests_for(
+			saved_bed, water.resolution, water.cell_size, obstacles
+		)
+		if (
+			crests.east != models.water.get("crest_x")
+			or crests.south != models.water.get("crest_z")
+		):
+			return false
+		var planted_count := 0
+		var imported_elements := PackedFloat64Array([0.0, 0.0, 0.0])
+		for id in models.restoration.supplies:
+			var consumed: int = restoration.STOCK[id] - models.restoration.supplies[id]
+			planted_count += consumed
+			var d: ForestPlantDefinition = settings.plants[restoration.definition(id)]
+			var amount := restoration.seedling_elements(d)
+			for axis in 3:
+				imported_elements[axis] += amount[axis] * consumed
+		if models.plants.get("planted", 0) != planted_count:
+			return false
+		for axis in 3:
+			var key: String = ["imported_c", "imported_n", "imported_p"][axis]
+			if not _same_time(models.plants.get(key), imported_elements[axis]):
+				return false
 	var selection: Dictionary = state.scene.selection
 	if not selection.is_empty():
 		if (
@@ -1142,7 +1245,7 @@ func _same_time(value: Variant, expected: float) -> bool:
 
 
 func _save_world() -> void:
-	var error := ForestWorldState.write(WORLD_SAVE, _world_snapshot())
+	var error := ForestWorldState.write(_save_path(), _world_snapshot())
 	hud.notice(
 		(
 			"Мир сохранён: растения, почва, грибы и животные."
@@ -1153,7 +1256,10 @@ func _save_world() -> void:
 
 
 func _load_world() -> void:
-	var restored := _restore_world(ForestWorldState.read(WORLD_SAVE))
+	var restored := _restore_world(ForestWorldState.read(_save_path()))
+	if restored and restoration != null and hud.options_overlay.visible:
+		game_menu_was_paused = paused
+		hud.set_options_open(false)
 	hud.notice(
 		(
 			"Мир восстановлен. Продолжаем с того же состояния."
@@ -1170,6 +1276,11 @@ func _ecosystem_budget() -> PackedFloat64Array:
 		total[0] += metrics.carbon_kg
 		total[1] += metrics.nitrogen_kg
 		total[2] += metrics.phosphorus_kg
+	if restoration != null:
+		var stock := restoration.element_totals()
+		total[0] += stock.x
+		total[1] += stock.y
+		total[2] += stock.z
 	for i in animals.species.size():
 		total[0] += animals.biomass_c[i] + animals.gestation_c[i]
 		total[1] += animals.biomass_n[i] + animals.gestation_n[i]
@@ -1607,3 +1718,249 @@ func _check_clock_alignment() -> void:
 	assert(absf(fungi.elapsed_s - trees.elapsed_s) < 1e-5)
 	assert(absf(animals.elapsed_s - trees.elapsed_s) < 1e-5)
 	assert(absf(animals.solar_hour(animals.elapsed_s) - ecology_clock.sample().hour) < 1e-8)
+
+
+func _save_path() -> String:
+	return WORLD_SAVE if restoration == null else ForestScenarios.save_path(settings.scenario_id)
+
+
+func _camera_controls_blocked() -> bool:
+	return hud.camera_controls_blocked() or (game_ui != null and game_ui.blocks_camera())
+
+
+func _configure_game() -> void:
+	restoration_views = Node3D.new()
+	add_child(restoration_views)
+	game_ui = ForestRestorationUI.new()
+	add_child(game_ui)
+	game_ui.configure(self)
+	hud.toast.offset_top = -180
+	hud.toast.offset_bottom = -132
+	game_ui.next_season_requested.connect(_begin_timelapse)
+	game_ui.cancel_season_requested.connect(_cancel_timelapse)
+	hud.options_toggled.connect(
+		func(open: bool):
+			_finish_model_work(true)
+			if open:
+				game_menu_was_paused = paused
+				paused = true
+			else:
+				paused = game_menu_was_paused
+				hud.set_paused(paused)
+	)
+	var world_options: VBoxContainer = hud.options_tabs.get_child(1).get_child(0)
+	hud._button(world_options, "Сохранить и в главное меню", _return_to_menu)
+	var help: VBoxContainer = hud.options_tabs.get_child(3).get_child(0)
+	hud._label(help, "ВОССТАНОВЛЕНИЕ", 12, Color(.70, .76, .60))
+	(
+		hud
+		. _label(
+			help,
+			"Выбери работу внизу и нажми на землю рядом с собой.\nПосадки и преграды доступны во время прогулки.\n«До следующего сезона» просчитывает изменения мира.\nТаймлапс можно остановить в любой момент.",
+			15,
+			Color(.85, .89, .74)
+		)
+	)
+	var c := land.wetland_center()
+	var z := c.y + 45
+	var x := c.x - 20
+	camera.position = Vector3(x, land.height_at(x, z) + camera.EYE_HEIGHT, z)
+	camera.look_at(Vector3(c.x, land.height_at(c.x, c.y) + 1, c.y))
+	camera.yaw = camera.rotation.y
+	camera.pitch = camera.rotation.x
+	camera.set_walking(true)
+	_sync_restoration_views(true)
+	if get_tree().get_meta(&"forest_resume", false):
+		get_tree().set_meta(&"forest_resume", false)
+		_load_world()
+
+
+func _return_to_menu() -> void:
+	var state := _world_snapshot()
+	# Opening the menu temporarily pauses; resume the actual fieldwork preference.
+	state.scene.paused = game_menu_was_paused
+	if ForestWorldState.write(_save_path(), state) != OK:
+		hud.notice("Не удалось сохранить мир. Ты остаёшься в долине.")
+		return
+	camera.release_pointer()
+	get_tree().remove_meta(&"forest_scenario")
+	get_tree().change_scene_to_file("res://start.tscn")
+
+
+func _ground_hit(screen_point: Vector2) -> Variant:
+	var renderer = painterly_style.pixel_renderer
+	if not renderer.contains_screen_point(screen_point):
+		return null
+	var origin: Vector3 = renderer.ray_origin(screen_point)
+	var direction: Vector3 = renderer.ray_normal(screen_point)
+	# Terrain collision is intentionally disabled; intersect the actual submitted
+	# Terrain3D surface, including slope and evolving bed, within tool reach.
+	var previous := origin
+	for i in range(1, 97):
+		var point := origin + direction * (i * .125)
+		var ground := camera.ground_at(point)
+		if point.y <= ground:
+			var low := previous
+			var high := point
+			for iteration in 10:
+				var middle := (low + high) * .5
+				if middle.y > camera.ground_at(middle):
+					low = middle
+				else:
+					high = middle
+			return high
+		previous = point
+	return null
+
+
+func _apply_game_tool(screen_point: Vector2) -> void:
+	if not camera.walking:
+		hud.notice("Для работы на земле перейди к прогулке через меню «Камера».")
+		return
+	if camera.moving:
+		return
+	_finish_model_work(true)
+	var hit: Variant = _ground_hit(screen_point)
+	if hit == null:
+		hud.notice("Выбери землю поближе.")
+		return
+	var result := restoration.command(game_ui.tool, hit, game_ui.species)
+	groundcover.refresh()
+	terrain.refresh_ecology(soil, water, groundcover)
+	vegetation.refresh_trees(_display_climate())
+	_sync_restoration_views(true)
+	game_ui.refresh()
+	hud.notice(result)
+
+
+func _sync_restoration_views(force := false) -> void:
+	if restoration == null or restoration_view_revision == restoration.revision:
+		return
+	if not force and ecology_clock.ticks % 20 != 0:
+		return
+	assert(not model_work_active)
+	restoration_view_revision = restoration.revision
+	terrain.refresh_ground(land)
+	water.sync_fields()
+	water_view.refresh_ground()
+	for child in restoration_views.get_children():
+		child.queue_free()
+	for b in restoration.barriers:
+		var view := ForestBarrierView.new()
+		restoration_views.add_child(view)
+		view.configure(restoration.obstacle_from(b), .35)
+		view.show()
+	if camera.walking:
+		camera.position.y = camera.ground_at(camera.position) + camera.EYE_HEIGHT
+
+
+func _begin_timelapse() -> void:
+	if timelapse_active or restoration == null:
+		return
+	_finish_model_work(true)
+	if season_preview != 0:
+		season_preview = 0
+	ecology_clock.cancel_excess_request()
+	var day := (
+		settings.start_day
+		+ ecology_clock.elapsed_s * settings.year_speed_multiplier / ForestClimate.DAY_S
+	)
+	var year := floorf((day - 1) / 365)
+	var target_day := year * 365 + 425.0
+	for boundary in [60.0, 152.0, 244.0, 335.0, 425.0]:
+		if year * 365 + boundary > day + .001:
+			target_day = year * 365 + boundary
+			break
+	timelapse_was_paused = paused
+	timelapse_start_tick = ecology_clock.ticks
+	timelapse_target_tick = ceili(
+		(
+			(target_day - settings.start_day)
+			* ForestClimate.DAY_S
+			/ settings.year_speed_multiplier
+			/ settings.ecology_step_s
+		)
+	)
+	timelapse_camera = camera.transform
+	timelapse_walking = camera.walking
+	camera.release_pointer()
+	camera.view(1)
+	timelapse_active = true
+	hud.pause_button.disabled = true
+	for button in hud.speed_buttons.values():
+		button.disabled = true
+	game_ui.set_timelapse(true)
+	hud.observation_panel.hide()
+	if hud.options_overlay.visible:
+		hud.set_options_open(false)
+
+
+func _advance_season_batch() -> void:
+	# One worker owns clock and all models for this bounded batch. Main thread
+	# never adds debt or reads them until joined. Every original fixed tick runs.
+	var started := Time.get_ticks_usec()
+	while ecology_clock.ticks < timelapse_target_tick and Time.get_ticks_usec() - started < 40000:
+		if ecology_clock.pending_s < settings.ecology_step_s:
+			ecology_clock.request(settings.ecology_step_s - ecology_clock.pending_s)
+		if ecology_clock.step():
+			_coupled_tick(ecology_clock.sample())
+
+
+func _process_timelapse(dt: float) -> void:
+	_finish_model_work(false)
+	vegetation.advance_weather(dt)
+	if model_work_active or hud.options_overlay.visible:
+		return
+	_reset_presentation()
+	presentation_s = ecology_clock.elapsed_s
+	_draw_presentation()
+	atmosphere.set_season(_display_climate())
+	terrain.set_surface_season(_display_climate())
+	water.sync_fields()
+	water_view.refresh(true)
+	terrain.refresh_ecology(soil, water, groundcover)
+	vegetation.refresh_trees(_display_climate())
+	fungi.sync_fields()
+	fungi_view.refresh()
+	habitat_view.paused = true
+	habitat_view.refresh(_display_climate())
+	_sync_restoration_views()
+	_refresh_hud()
+	game_ui.set_timelapse(
+		true,
+		(
+			float(ecology_clock.ticks - timelapse_start_tick)
+			/ maxi(1, timelapse_target_tick - timelapse_start_tick)
+		)
+	)
+	if ecology_clock.ticks >= timelapse_target_tick:
+		_cancel_timelapse()
+		return
+	if use_model_worker:
+		model_work_active = true
+		if model_thread.start(_advance_season_batch) != OK:
+			model_work_active = false
+			_advance_season_batch()
+	else:
+		_advance_season_batch()
+
+
+func _cancel_timelapse() -> void:
+	if not timelapse_active:
+		return
+	_finish_model_work(true)
+	timelapse_active = false
+	hud.pause_button.disabled = false
+	for button in hud.speed_buttons.values():
+		button.disabled = false
+	paused = timelapse_was_paused
+	hud.set_paused(paused)
+	camera.transform = timelapse_camera
+	camera.yaw = camera.rotation.y
+	camera.pitch = camera.rotation.x
+	camera.set_walking(timelapse_walking)
+	_reset_presentation()
+	_sync_restoration_views(true)
+	game_ui.set_timelapse(false)
+	game_ui.refresh()
+	hud.notice("Можно вернуться к работе и осмотреть изменения.")

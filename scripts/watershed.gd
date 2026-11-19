@@ -66,6 +66,14 @@ func _init(land: ForestLandscape) -> void:
 			)
 			depth[k] = maxf(depth[k], landscape.initial_spring_depth(x, z))
 			soil[k] = 0.4 + 0.4 * exp(-d / 22.0)
+			if config.scenario_id == "wasteland":
+				soil[k] *= .42
+			var wet := landscape.wetland_weight(x, z)
+			if wet > .1:
+				var c := landscape.wetland_center()
+				var stage := landscape.height_at(landscape.channel_x(c.y), c.y) + .5
+				depth[k] = maxf(depth[k], maxf(0, stage - bed[k]))
+				soil[k] = lerpf(soil[k], .96, wet)
 	assert(
 		not source_indices.is_empty(),
 		"Grid misses headwater source; refine resolution or widen source"
@@ -164,35 +172,45 @@ func set_barrier(barrier: ForestBarrier, enabled: bool) -> void:
 	_rebuild_crests()
 
 
+static func crests_for(
+	elevation: PackedFloat64Array, n: int, dx: float, obstacles: Array[ForestBarrier]
+) -> Dictionary:
+	var east := PackedFloat64Array()
+	var south := PackedFloat64Array()
+	east.resize(n * n)
+	south.resize(n * n)
+	for j in n:
+		for i in n:
+			var k := j * n + i
+			var point := Vector2((i + .5) * dx, (j + .5) * dx)
+			if i < n - 1:
+				east[k] = maxf(elevation[k], elevation[k + 1])
+				for barrier in obstacles:
+					if (
+						Geometry2D.segment_intersects_segment(
+							point, point + Vector2(dx, 0), barrier.start, barrier.end
+						)
+						!= null
+					):
+						east[k] = maxf(east[k], barrier.crest)
+			if j < n - 1:
+				south[k] = maxf(elevation[k], elevation[k + n])
+				for barrier in obstacles:
+					if (
+						Geometry2D.segment_intersects_segment(
+							point, point + Vector2(0, dx), barrier.start, barrier.end
+						)
+						!= null
+					):
+						south[k] = maxf(south[k], barrier.crest)
+	return {"east": east, "south": south}
+
+
 func _rebuild_crests() -> void:
-	crest_x.resize(resolution * resolution)
-	crest_z.resize(resolution * resolution)
-	for j in resolution:
-		for i in resolution:
-			var k := j * resolution + i
-			var point := Vector2((i + .5) * cell_size, (j + .5) * cell_size)
-			if i < resolution - 1:
-				crest_x[k] = maxf(bed[k], bed[k + 1])
-				for barrier in barriers:
-					if (
-						Geometry2D.segment_intersects_segment(
-							point, point + Vector2(cell_size, 0), barrier.start, barrier.end
-						)
-						!= null
-					):
-						crest_x[k] = maxf(crest_x[k], barrier.crest)
-			if j < resolution - 1:
-				crest_z[k] = maxf(bed[k], bed[k + resolution])
-				for barrier in barriers:
-					if (
-						Geometry2D.segment_intersects_segment(
-							point, point + Vector2(0, cell_size), barrier.start, barrier.end
-						)
-						!= null
-					):
-						crest_z[k] = maxf(crest_z[k], barrier.crest)
-	var ok: bool = native.set_crests(crest_x, crest_z)
-	assert(ok)
+	var fields := crests_for(bed, resolution, cell_size, barriers)
+	crest_x = fields.east
+	crest_z = fields.south
+	assert(native.set_crests(crest_x, crest_z))
 
 
 func step(
@@ -213,6 +231,7 @@ func step(
 
 func sync_fields() -> void:
 	var fields: Dictionary = native.fields()
+	bed = fields.bed
 	depth = fields.depth
 	soil = fields.soil  # Derived saturation of the combined soil profile, not theta.
 	top_water_m = fields.top_water_m

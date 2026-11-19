@@ -63,7 +63,7 @@ func configure(settings: ForestSettings, animal_definitions: Array = []) -> void
 	heading.position = Vector2(28, 22)
 	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(heading)
-	_label(heading, "Тихая долина", 21, Color(.97, .96, .87))
+	_label(heading, ForestScenarios.title(settings.scenario_id), 21, Color(.97, .96, .87))
 	status_label = _label(heading, "", 14, Color(.86, .89, .79))
 	options_button = _button(root, "Меню", func(): set_options_open(true))
 	options_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)

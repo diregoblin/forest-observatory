@@ -29,6 +29,7 @@ public:
     Parameters p;
     std::vector<double> bed, depth, top, root, pending, evaporation_demand;
     std::vector<double> ground, seepage_m_s;
+    std::vector<double> infiltration_factor; // Derived root/organic structure; default 1.
     // qx[k] is +east, qz[k] is +south, per-unit-width discharge [m²/s].
     // Last east/south faces are walls; south outlet is accounted separately.
     std::vector<double> qx, qz, crest_x, crest_z;

@@ -51,6 +51,7 @@ bool Hydro::initialize(int size, double cell_m, const Parameters &params,
     max_source_fraction = weight_sum > 0 ? max_weight / weight_sum : 0;
     evaporation_rate_m_s=p.evaporation_m_s;
     bed = elevation; depth = initial_depth;
+    infiltration_factor.assign(count, 1.0);
     top.resize(count); root.resize(count);
     for (std::size_t k = 0; k < count; ++k) {
         top[k] = saturation[k] * p.porosity * p.top_m;
@@ -172,7 +173,7 @@ void Hydro::water_step(double dt, bool rain, const std::vector<double> *rates, d
         depth[k] += rates ? (*rates)[k] * dt : rain_h;
         // Cheap surface exchange every water step, with explicit reserved storage.
         // Column redistribution/evaporation is on the slower, aligned soil clock.
-        const double soak = std::min({depth[k], p.conductivity_m_s * dt,
+        const double soak = std::min({depth[k], p.conductivity_m_s * infiltration_factor[k] * dt,
                                      std::max(0.0, cap - top[k] - pending[k])});
         depth[k] -= soak; pending[k] += soak; infiltrated_m3 += soak*area;
         const double evap = std::min(depth[k], evaporation_rate_m_s * dt);
@@ -224,7 +225,7 @@ void Hydro::soil_step(double dt) {
         top[k] += pending[k]; pending[k] = 0;
         const double excess = std::max(0.0, top[k]-p.top_m*p.field_theta);
         const double relative_excess = excess / (p.top_m*(p.porosity-p.field_theta));
-        const double percolation = std::min({excess, p.conductivity_m_s*dt*relative_excess,
+        const double percolation = std::min({excess, p.conductivity_m_s*infiltration_factor[k]*dt*relative_excess,
                                             std::max(0.0, root_cap-root[k])});
         top[k] -= percolation; root[k] += percolation;
         const double root_excess = std::max(0.0, root[k]-p.root_m*p.field_theta);

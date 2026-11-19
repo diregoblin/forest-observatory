@@ -12,7 +12,7 @@ class ForestPlantPhysiologyNative : public RefCounted {
     struct Trait {
         double crown, transpiration, flood, stress_days, recovery_days, lifespan, lethal;
         double minimum_light, maximum_height, reference_height, height_growth, carbon, cn, cp, mature;
-        double flowering, seed_cost, leaf_on, leaf_off;
+        double flowering, seed_cost, leaf_on, leaf_off, minimum_saturation;
         bool annual, biennial, ecto, fruit, insect, ripe;
     };
     static bool traits(const Array &input, std::vector<Trait> &out) {
@@ -31,6 +31,8 @@ class ForestPlantPhysiologyNative : public RefCounted {
             if(t.crown<0 || t.transpiration<0 || t.flood<=0 || t.stress_days<=0 || t.recovery_days<=0 ||
                 t.lifespan<=0 || t.minimum_light>=1 || t.reference_height<=0 || t.maximum_height<=0 ||
                 t.carbon<=0 || t.cn<=0 || t.cp<=0 || t.seed_cost<=0) return false;
+            t.minimum_saturation=d.get("minimum_soil_saturation",0.0);
+            if(!std::isfinite(t.minimum_saturation)||t.minimum_saturation<0||t.minimum_saturation>1)return false;
             t.annual=d.get("annual",false); t.biennial=d.get("biennial",false);
             t.ecto=d.get("ecto",false); t.fruit=d.get("fruit_bearing",false);
             t.insect=d.get("insect_pollinated",false); t.ripe=d.get("ripe",false);
@@ -179,12 +181,14 @@ public:
         const auto n=sp.size();
         const double dt=ctx.get("dt",-1.0),wdt=ctx.get("water_dt",-1.0);
         if(!std::isfinite(dt)||dt<=0||!std::isfinite(wdt)||wdt<0)return {};
-        PackedFloat64Array supplied,demand,depth,leaves,evap,local_growth;
+        PackedFloat64Array supplied,demand,depth,leaves,evap,local_growth,saturation;
         if(!ctx.has("demand")||ctx["demand"].get_type()!=Variant::PACKED_FLOAT64_ARRAY)return {};
         demand=ctx["demand"];const auto cells=demand.size();
         if(!floats(ctx,"demand",cells,demand)||!floats(ctx,"supplied",cells,supplied)||!floats(ctx,"depth",cells,depth)||
             !roots(state,n,cells,root)||!floats(ctx,"leaves",ts.size(),leaves)||!floats(ctx,"local_evaporation",n,evap)||
             !floats(ctx,"local_growth",n,local_growth))return {};
+        if(ctx.has("saturation")) {if(!floats(ctx,"saturation",cells,saturation))return {};}
+        else {saturation.resize(cells);saturation.fill(1.0);}
         if(!ctx.has("seasonal_death")||ctx["seasonal_death"].get_type()!=Variant::PACKED_BYTE_ARRAY)return {};
         PackedByteArray seasonal=ctx["seasonal_death"];if(seasonal.size()!=int64_t(ts.size()))return {};
 #define FLOAT_INPUT(name) PackedFloat64Array name;if(!floats(state,#name,n,name))return {}
@@ -200,7 +204,8 @@ public:
             if(wdt==0 && t.transpiration*leaves[s]*evap[i]>0)ratio=supply_out[i];
             supply_out[i]=ratio;
             const double flood=std::clamp(depth[k]/t.flood-1.0,0.0,1.0);
-            const double target=std::max(1.0-ratio,flood);
+            const double habitat=t.minimum_saturation>0?std::clamp(1.0-saturation[k]/t.minimum_saturation,0.0,1.0):0.0;
+            const double target=std::max(std::max(1.0-ratio,flood),habitat);
             const double days=target>stress_out[i]?t.stress_days:t.recovery_days;
             stress_out[i]=target+(stress_out[i]-target)*std::exp(-dt/(days*day_s));
             age_out[i]+=dt/year_s;

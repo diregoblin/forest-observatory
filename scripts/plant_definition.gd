@@ -30,6 +30,8 @@ extends Resource
 @export_range(0, 1) var snow_retention := .25
 @export_range(0, 1) var trampling_resistance := .3
 @export var recruitment_light := .15
+@export var wetland_affinity := 1.0
+@export var wetland_only := false
 @export var weight := 1.0
 # Initial community affinities: forest / clearing / wet meadow / sandy shore.
 # Scenario placement only, not a runtime survival gate or a calibrated niche.
@@ -58,6 +60,7 @@ extends Resource
 @export var height_growth_m_year := 0.65
 @export var transpiration_m_s := 2.0 / 1000.0 / 86400.0
 @export var minimum_light := 0.08
+@export var minimum_soil_saturation := 0.0  # Scenario niche, combined bucket saturation.
 @export var flood_depth_m := 0.25
 @export var stress_days := 16.0
 @export var recovery_days := 8.0
@@ -102,6 +105,13 @@ func validate() -> void:
 	assert(reference_height_m > 0 and max_height_m >= reference_height_m * scale_range.y)
 	assert(crown_radius_m > 0 and height_growth_m_year >= 0 and transpiration_m_s >= 0)
 	assert(minimum_light >= 0 and minimum_light < 1 and flood_depth_m > 0)
+	assert(
+		(
+			is_finite(minimum_soil_saturation)
+			and minimum_soil_saturation >= 0
+			and minimum_soil_saturation <= 1
+		)
+	)
 	assert(stress_days > 0 and recovery_days > 0 and lethal_stress > 0 and lethal_stress <= 1)
 	assert(lifespan_years > 0 and scale_range.x > 0 and scale_range.y >= scale_range.x)
 	assert(leaf_on_day > 0 and leaf_transition_days > 0)

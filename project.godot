@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Тихая долина · Forest Observatory"
-run/main_scene="res://main.tscn"
+run/main_scene="res://start.tscn"
 config/features=PackedStringArray("26.3", "Redot")
 
 [display]

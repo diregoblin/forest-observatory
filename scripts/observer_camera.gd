@@ -41,7 +41,7 @@ func track_displayed(point: Vector3) -> void:
 		return
 	position += point - followed_point
 	followed_point = point
-	position.y = maxf(position.y, land.height_at(position.x, position.z) + .25)
+	position.y = maxf(position.y, ground_at(position) + .25)
 
 
 func configure(landscape: ForestLandscape, obstacle: ForestBarrier) -> void:

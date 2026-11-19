@@ -41,6 +41,7 @@ public:
     Elements withdraw(double x,double z,Elements requested,bool organic=false);
     void exchange(Elements difference);
     bool advance(double seconds,const std::vector<double> &moisture,double temperature_c);
+    bool transport(const std::vector<int> &from,const std::vector<int> &to,const std::vector<double> &fraction);
     Elements total() const;
     Elements error() const {return total()+output-initial-input;}
     bool finite_state() const;
