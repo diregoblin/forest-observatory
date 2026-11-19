@@ -146,3 +146,11 @@ GPU_GUARD_LOG=artifacts/spatial-wind-gpu.jsonl ./tools/preview_isolated.sh --scr
 ## Восстановление долины
 
 [Игровой цикл, сценарии, подвижная почва и проверки](restoration.md).
+
+### Перед коммитом
+
+Установка из корня: `pre-commit install`. Хуки разбирают изменённый GDScript
+через gdtoolkit (uv), проверяют Python через Ruff и отлавливают прямой вызов
+часов модели из представления. Для native запускаются CMake и CTest с
+`FOREST_EXTENSION=OFF`: ни GPU, ни сборка Redot не нужны. Addons не линтуются.
+Численные проверки не заменяют проверку сцены через `tools/check.sh`.

@@ -1,0 +1,29 @@
+repos:
+  - repo: local
+    hooks:
+      - id: gdparse
+        name: Parse project GDScript (not third-party addons)
+        language: system
+        entry: uvx --from gdtoolkit==4.5.0 gdparse
+        files: '^(scripts|tools)/.*\.gd$'
+      - id: view-clock
+        name: Views must not advance model clocks
+        language: pygrep
+        entry: '^[^#\n]*\b(water|watershed|trees|fungi|soil|animals|weather|habitat)\.step\s*\('
+        files: '^scripts/.*_view\.gd$'
+      - id: kernel-boundary
+        name: CPU kernels must not include Redot bindings
+        language: pygrep
+        entry: '^\s*#\s*include\s*[<"]godot_cpp/'
+        files: '^native/(hydro|soil|fungi|restoration)\.(cpp|hpp)$'
+      - id: native-core
+        name: Build and test CPU reference kernels
+        language: system
+        entry: tools/check_native_core.sh
+        files: '^native/(.*\.(cpp|hpp)|CMakeLists\.txt)$'
+        pass_filenames: false
+      - id: python-lint
+        name: Python correctness
+        language: system
+        entry: ruff check --isolated --select E9,F63,F7,F82
+        types: [python]
