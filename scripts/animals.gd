@@ -3,11 +3,22 @@ extends RefCounted
 
 ## Resource-driven herbivore/predator individuals, reproduction and finite transfers. Index is retained as the stable ID, even
 ## after death. All movements are executed here, never in the view.
-const DEFAULT = preload("res://data/animals/hare.tres")
-const FOX = preload("res://data/animals/fox.tres")
-const THRUSH = preload("res://data/animals/thrush.tres")
-const VOLE = preload("res://data/animals/bank_vole.tres")
-const BOAR = preload("res://data/animals/boar.tres")
+const ANIMAL_DEFINITION = preload("res://scripts/animal_definition.gd")
+static var DEFAULT: ForestAnimalDefinition:
+	get:
+		return load("res://data/animals/hare.tres")
+static var FOX: ForestAnimalDefinition:
+	get:
+		return load("res://data/animals/fox.tres")
+static var THRUSH: ForestAnimalDefinition:
+	get:
+		return load("res://data/animals/thrush.tres")
+static var VOLE: ForestAnimalDefinition:
+	get:
+		return load("res://data/animals/bank_vole.tres")
+static var BOAR: ForestAnimalDefinition:
+	get:
+		return load("res://data/animals/boar.tres")
 const BIN_M := 8.0
 const HISTORY_LIMIT := 16
 const ALARM_LIMIT := 32  # Per coupled tick, independent of population/render FPS.
@@ -52,6 +63,9 @@ var plants
 var water
 var soil
 var definitions: Array = []
+var _default_stream_catalog := false
+# Transient: the current water fields are constant across biological substeps.
+var _flow_targets := {}
 var species_members: Array = []  # Derived append-only ID index; not authoritative state.
 var species := PackedInt32Array()
 var positions := PackedVector3Array()
@@ -142,6 +156,15 @@ var _query_kernel = ClassDB.instantiate(&"ForestAnimalQueriesNative")
 var _query_plant_traits := {}
 
 
+# Resolve the builder recipe after script initialization: preloading it can
+# return a bare Resource in standalone Redot scene/fixture entry points.
+static func default_catalog(stream_builders: bool) -> Array:
+	var roster := [DEFAULT, FOX, VOLE, THRUSH, BOAR]
+	if stream_builders:
+		roster.append(load("res://data/animals/beaver.tres"))
+	return roster
+
+
 func _init(
 	l: ForestLandscape, plant_model, water_model, soil_model, species_definitions: Array = []
 ) -> void:
@@ -149,10 +172,13 @@ func _init(
 	plants = plant_model
 	water = water_model
 	soil = soil_model
+	_default_stream_catalog = (
+		species_definitions.is_empty() and land.settings.scenario_id != "wasteland"
+	)
 	definitions = (
 		species_definitions.duplicate()
 		if not species_definitions.is_empty()
-		else [DEFAULT, FOX, VOLE, THRUSH, BOAR]
+		else default_catalog(_default_stream_catalog)
 	)
 	rng.seed = land.settings.seed + 41873
 	var identities := {}
@@ -166,15 +192,19 @@ func _init(
 	for s in definitions.size():
 		var sites := _founder_sites(definitions[s])
 		var center := observation
+		var group_size: int = definitions[s].founder_group_size
 		for _individual in definitions[s].initial_count:
-			# Pairs share a local patch, but different pairs/species occupy
+			# Family groups share a patch, but different groups/species occupy
 			# separated suitable sites across the domain, not one observation plot.
-			if _individual % 2 == 0:
+			if _individual % group_size == 0:
 				center = _founder_center(
 					sites, founder_groups, definitions[s].founder_pair_spacing_m, observation
 				)
 			var spawn := _spawn_position(center, definitions[s])
-			var offset := Vector3(1.8, 0, 1.2) if _individual % 2 else Vector3.ZERO
+			var group_index: int = _individual % group_size
+			var offset := Vector3.ZERO
+			if group_index > 0:
+				offset = Vector3(1.8, 0, 1.2).rotated(Vector3.UP, (group_index - 1) * 2.4)
 			if definitions[s].trophic_role == &"predator":
 				offset += Vector3(18, 0, 9)
 			var candidate := spawn + offset
@@ -183,7 +213,7 @@ func _init(
 			candidate.y = land.height_at(candidate.x, candidate.z)
 			if _founder_ground(candidate, definitions[s]):
 				spawn = candidate
-			if _individual % 2 == 0:
+			if _individual % group_size == 0:
 				founder_groups.append(
 					{
 						"point": Vector2(spawn.x, spawn.z),
@@ -668,6 +698,10 @@ func _empty_life_record() -> Dictionary:
 
 func _spawn_position(observation: Vector2, definition: ForestAnimalDefinition) -> Vector3:
 	var origin := Vector3(observation.x, 0, observation.y)
+	if definition.branch_work_interval_s > 0:
+		# Keep bank founders together, rather than moving them to distant forage.
+		origin.y = land.height_at(origin.x, origin.z)
+		return origin
 	var nearest := -1
 	var distance := 28.0
 	for id in _nearby(origin, distance):
@@ -709,6 +743,26 @@ func _founder_ground(point: Vector3, definition: ForestAnimalDefinition) -> bool
 
 
 func _founder_sites(definition: ForestAnimalDefinition) -> PackedVector2Array:
+	if definition.branch_work_interval_s > 0:
+		var banks := PackedVector2Array()
+		var n: int = water.resolution
+		var dx: float = water.cell_size
+		for z in range(1, n - 1):
+			for x in range(1, n - 1):
+				var cell := z * n + x
+				if water.depth[cell] > definition.flood_depth_m:
+					continue
+				var wet_neighbor := maxf(
+					maxf(water.depth[cell - 1], water.depth[cell + 1]),
+					maxf(water.depth[cell - n], water.depth[cell + n])
+				)
+				if wet_neighbor <= definition.flood_depth_m:
+					continue
+				var center := Vector2(x + .5, z + .5) * dx
+				if _founder_ground(Vector3(center.x, 0, center.y), definition):
+					banks.append(center)
+		if not banks.is_empty():
+			return banks
 	var food := PackedVector2Array()
 	var shelter := PackedVector2Array()
 	var food_cells := {}
@@ -825,6 +879,7 @@ func _edible(id: int, definition: ForestAnimalDefinition) -> bool:
 func step(biological_dt: float) -> void:
 	assert(is_finite(biological_dt) and biological_dt > 0)
 	_home_cover_witnesses.clear()
+	_flow_targets.clear()
 	_home_cover_step = true
 	_rebuild_bins()  # Once per shared tick, not every locomotion substep.
 	_rebuild_insect_index()
@@ -873,6 +928,7 @@ func step(biological_dt: float) -> void:
 	revision += 1
 	_insect_index_active = false
 	_home_cover_step = false
+	_flow_targets.clear()
 	_home_cover_witnesses.clear()
 
 
@@ -1060,6 +1116,16 @@ func _act(id: int, dt: float, event_time: float) -> void:
 	if definition.trophic_role == &"predator" and not _nearby_fruit(id, definition):
 		_hunt(id, dt, event_time)
 		return
+	if definition.branch_work_interval_s > 0:
+		# Feeding, danger and shelter still matter. Work cannot starve a builder.
+		if (
+			reserve_fraction >= definition.hungry_fraction
+			and _work_at_flow(id, dt, event_time, definition)
+		):
+			return
+		if routines[id] == "branch_work":
+			routines[id] = "forage"
+			routine_time[id] = 0
 	if _routine_action(id, dt, event_time, reserve_fraction, definition):
 		return
 	var hungry := reserve_fraction < definition.sated_fraction
@@ -1190,6 +1256,45 @@ func _act(id: int, dt: float, event_time: float) -> void:
 	_set_action(id, ("seek_food" if hungry else "seek_cover") if moved else "blocked", event_time)
 	if not hungry:
 		_begin_excursion(id, definition)
+
+
+## One local listening decision per coupled water tick, never from the view.
+## A finished/occupied face invalidates the whole group's transient choices.
+func _work_at_flow(id: int, dt: float, event_time: float, d: ForestAnimalDefinition) -> bool:
+	var here := Vector2(positions[id].x, positions[id].z)
+	var heard: Dictionary
+	if _home_cover_step and _flow_targets.has(id):
+		heard = _flow_targets[id]
+	else:
+		heard = water.beaver_target(here)
+		if _home_cover_step:
+			_flow_targets[id] = heard
+	if heard.is_empty():
+		return false
+	var site: Vector2 = heard.position
+	var goal := Vector3(site.x, 0, site.y)
+	var offset := site - here
+	targets[id] = -1
+	if routines[id] != "branch_work" or excursion_targets[id] != goal:
+		routines[id] = "branch_work"
+		routine_time[id] = 0
+		excursion_targets[id] = goal
+	if offset.length() > d.bite_reach_m:
+		routine_time[id] = 0
+		var direction := Vector3(offset.x, 0, offset.y).normalized()
+		var moved := _move(id, direction, minf(offset.length(), d.movement_m_biological_s * dt))
+		_set_action(id, "seek_flow" if moved else "blocked", event_time)
+	else:
+		if actions[id] != "place_branch":
+			routine_time[id] = 0
+		_set_action(id, "place_branch", event_time)
+		routine_time[id] += dt
+		if routine_time[id] >= d.branch_work_interval_s:
+			if water.place_beaver_branch(heard):
+				_event(id, "place_branch", "Уложена связка ветвей в месте шума воды", event_time + dt)
+			routine_time[id] = 0
+			_flow_targets.clear()
+	return true
 
 
 func _begin_excursion(id: int, definition: ForestAnimalDefinition) -> void:
@@ -1543,6 +1648,8 @@ func inspect(id: int) -> Dictionary:
 		"sleep": "спит",
 		"eat": "ест",
 		"root": "роет почву и кормится",
+		"seek_flow": "идёт на шум воды",
+		"place_branch": "укладывает ветви",
 		"shelter": "в укрытии",
 		"seek_food": "ищет местный корм",
 		"seek_cover": "идёт в укрытие",
@@ -1714,6 +1821,11 @@ func _configuration() -> Dictionary:
 		for property in definition.get_property_list():
 			if property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
 				values[property.name] = definition.get(property.name)
+		# Default-off additions do not alter prior species' save fingerprints.
+		if definition.founder_group_size == 2:
+			values.erase("founder_group_size")
+		if definition.branch_work_interval_s == 0:
+			values.erase("branch_work_interval_s")
 		traits.append(values)
 	return {
 		"seed": land.settings.seed,
@@ -1815,6 +1927,24 @@ func _state_fields() -> Array:
 
 # gdlint: disable=max-returns
 func restore(state: Dictionary) -> bool:
+	# Old worlds retain their original cohorts and IDs (including offspring).
+	# Only an exact legacy catalog/valid population can take this path; a new
+	# forest still starts with riparian founders, and rollback can switch back.
+	var previous := definitions
+	if _default_stream_catalog:
+		var conf: Variant = state.get("configuration")
+		var roster: Variant = conf.get("definitions") if conf is Dictionary else null
+		if roster is Array and roster.size() == default_catalog(false).size():
+			definitions = default_catalog(false)
+		elif definitions.size() != default_catalog(true).size():
+			definitions = default_catalog(true)
+	if _restore_checked(state):
+		return true
+	definitions = previous
+	return false
+
+
+func _restore_checked(state: Dictionary) -> bool:
 	# Full validation first: bad save never partly mutates animals or soil.
 	if state.get("version") == 8:
 		state = _migrate_v8(state)
@@ -1932,7 +2062,7 @@ func restore(state: Dictionary) -> bool:
 			return false
 		if state.food_memories[id] < -1 or state.food_memories[id] >= plants.positions.size():
 			return false
-		if state.routines[id] not in ["forage", "explore", "survey", "recover"]:
+		if state.routines[id] not in ["forage", "explore", "survey", "recover", "branch_work"]:
 			return false
 		if not is_finite(state.routine_time[id]) or state.routine_time[id] < 0:
 			return false
@@ -1987,6 +2117,8 @@ func restore(state: Dictionary) -> bool:
 				"sleep",
 				"eat",
 				"root",
+				"seek_flow",
+				"place_branch",
 				"shelter",
 				"seek_food",
 				"seek_cover",
@@ -2001,6 +2133,13 @@ func restore(state: Dictionary) -> bool:
 		):
 			return false
 		var definition: ForestAnimalDefinition = definitions[state.species[id]]
+		if (
+			definition.branch_work_interval_s <= 0
+			and (state.routines[id] == "branch_work" or state.actions[id] in ["seek_flow", "place_branch"])
+		):
+			return false
+		if state.routines[id] == "branch_work" and state.routine_time[id] >= definition.branch_work_interval_s:
+			return false
 		if not _valid_life_record(
 			state.life_records[id],
 			state.elapsed_s,

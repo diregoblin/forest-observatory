@@ -17,6 +17,17 @@ for name in ('native-plant-physiology-check.json', 'native-animal-queries-check.
 for name in ('alarm-trails-check.json', 'water-check.json', 'contracts.json', 'controls.json', 'ecology-check.json', 'fungi-check.json', 'understory-check.json', 'animals-check.json', 'population-check.json', 'animal-behaviour-check.json', 'fungus-pick-check.json', 'observation-check.json', 'world-check.json', 'ecosystem-check.json', 'worker-check.json', 'weather-habitat-check.json', 'initial-deadwood-check.json', 'animal-motion-check.json', 'food-web-check.json', 'place-memory-check.json', 'soil-layers-check.json', 'soil-layers-controls.json', 'boars-check.json', 'detail-distance-check.json', 'site-surface-check.json', 'wild-understory-check.json'):
     Path('artifacts', name).unlink(missing_ok=True)
 PY
+for name in hydro fauna; do
+  rm -f "artifacts/beaver-${name}-check.json"
+  timeout 60 ./tools/run.sh --headless --script "res://tools/check_beaver_${name}.gd" > "artifacts/beaver-${name}-check.log" 2>&1
+  python - "$name" <<'CHECK'
+import json, sys
+from pathlib import Path
+stem = Path(f"artifacts/beaver-{sys.argv[1]}-check")
+assert json.loads(stem.with_suffix(".json").read_text())["passed"] is True
+assert "ERROR:" not in stem.with_suffix(".log").read_text()
+CHECK
+done
 timeout 45 ./tools/run.sh --headless --script res://tools/check_spring.gd > artifacts/spring-check.log 2>&1
 timeout 90 ./tools/run.sh --headless --script res://tools/check_water.gd > artifacts/water-check.log 2>&1
 timeout 30 ./tools/run.sh --headless --script res://tools/check_water_chunks.gd > artifacts/water-chunks-check.log 2>&1
@@ -62,8 +73,10 @@ timeout 30 ./tools/run.sh --headless --script res://tools/check_observation.gd >
 timeout 45 ./tools/run.sh --headless -- --check-worker > artifacts/worker-check.log 2>&1
 timeout 90 ./tools/run.sh --headless -- --check-boars > artifacts/boars-check.log 2>&1
 timeout 90 ./tools/run.sh --headless -- --check-food-web > artifacts/food-web-check.log 2>&1
-timeout 90 ./tools/run.sh --headless -- --check-world > artifacts/world-check.log 2>&1
+timeout 180 ./tools/run.sh --headless -- --check-world > artifacts/world-check.log 2>&1
 timeout 90 ./tools/run.sh --headless -- --check-controls > artifacts/smoke.log 2>&1
+rm -f artifacts/beaver-valley-bed-check.json
+timeout 120 ./tools/run.sh --headless --script res://tools/check_restoration.gd -- --valley --beaver-bed > artifacts/beaver-valley-bed-check.log 2>&1
 timeout 180 ./tools/run.sh --headless --script res://tools/check_restoration.gd > artifacts/restoration-check.log 2>&1
 python - <<'PY'
 import json
@@ -82,7 +95,8 @@ for name in ('alarm-trails-check', 'spring-check', 'population-check', 'animal-b
 for name in ('water-check.log', 'contracts.log', 'ecology-check.log', 'fungi-check.log', 'understory-check.log', 'animals-check.log', 'observation-check.log', 'world-check.log', 'smoke.log', 'ecosystem-check.log', 'worker-check.log'):
     log = (root / name).read_text()
     assert 'ERROR:' not in log, (name, log[-4000:])
-for name in ('restoration-native-check', 'restoration-wasteland-check'):
+assert 'ERROR:' not in (root / 'beaver-valley-bed-check.log').read_text()
+for name in ('restoration-native-check', 'restoration-wasteland-check', 'beaver-valley-bed-check'):
     assert json.loads((root / (name + '.json')).read_text()).get('passed') is True
 assert 'ERROR:' not in (root / 'restoration-check.log').read_text()
 editor_log = (root / 'import.log').read_text()

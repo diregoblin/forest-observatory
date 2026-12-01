@@ -1,0 +1,12 @@
+# Beaver field assay — primary endpoint fixed before running
+
+Separate the location rule from locomotion. In each arm, use the actual ForestWatershed native solver, the same stream, supply and local drop opportunities. This is an assay of the policy used by the animals, not a race between animated animals. Verify deliveries by walking animals in a separate coupled test.
+
+* Four preselected terrain seeds 29017–29020. Three fixed listeners on the central reach, 4 m apart along the stream, move neither listeners nor outlet to favour a treatment. Default 4 m grid. Spin up for 60 hydraulic seconds. Each experiment then runs another 180 seconds. Eight rounds, three delivery opportunities per round, 10 seconds between rounds. Listen again after each hydraulic response, not to a cached initial map.
+* Four arms: no branches (counterfactual); loudest accessible water; uniformly random accessible **wet** face (stronger null than random land); same acoustic rule with one loud dry face on the near bank. Place the single speaker once after spin-up; no discharge, rain, or other forcing is added. It too has the per-face cap. All active arms get 24 opportunities; log actual deliveries, underwater and dry placements separately.
+* Primary endpoint: change in **surface water held in a fixed reach** (all x, z = 0.36–0.54 of extent) vs no branches at 180 s. Paired contrast: loudest minus random per seed, arithmetic mean; zero or negative falsifies a positive mean advantage on these cases. Whole-domain surface storage and downstream discharge are separate quantities, not substitutes for the endpoint. Do not infer year-round habitat benefit.
+* Reject numerical results if mass error exceeds 1e-5 m³, depths become negative beyond roundoff, fewer than 24 deliveries in an active arm (unbalanced budget), or the silent control lays wood. Plot/animate the first seed regardless of which policy wins.
+
+## Sensitivity (separate from primary comparison)
+
+The four seeds produced remarkably similar channel shapes at 45% of valley length. They are four runs in one class of valley, not four independent river morphologies. Before running secondary cases, choose reaches centered at 25%, 65%, 80%, shift the measurement bounds with the listener, and otherwise keep the test identical. Report all sites, including speaker-unavailable and budget failures. Do not pool these as independent field observations.

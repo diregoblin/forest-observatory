@@ -27,6 +27,11 @@ func _run() -> void:
 	world.set_process(false)
 	world.camera.set_process(false)
 	assert(world.restoration != null and world.camera.walking)
+	if OS.get_cmdline_user_args().has("--beaver-bed"):
+		assert(world.settings.scenario_id == "valley")
+		_check_beaver_bed()
+		quit()
+		return
 	assert(
 		world.trees.species.size() < (1500 if world.settings.scenario_id == "wasteland" else 24000)
 	)
@@ -126,7 +131,7 @@ func _run() -> void:
 	corrupt.models.animals.version = -1
 	assert(not world._restore_world(corrupt) and world._world_snapshot() == unchanged)
 	world.restoration.command("remove_barrier", p)
-	assert(world.water.barriers.is_empty())
+	assert(world.water.barriers.size() == world.water.beaver_sticks().size())
 	world._begin_timelapse()
 	assert(world.timelapse_active and world.timelapse_target_tick > world.ecology_clock.ticks)
 	while world.timelapse_active:
@@ -160,3 +165,65 @@ func _run() -> void:
 	world.queue_free()
 	await process_frame
 	quit()
+
+
+func _check_beaver_bed() -> void:
+	# Observe where the actual native sediment solver is moving the bed, then
+	# use that face to detect a stuck-in-world-space wooden layer.
+	var w: ForestWatershed = world.water
+	var base := w.bed.duplicate()
+	advance(2)
+	var best := Vector2i(-1, -1)
+	var biggest := 0.0
+	for k in w.bed.size():
+		for axis in 2:
+			if not w._internal_face(axis, k):
+				continue
+			var j := k + (1 if axis == 0 else w.resolution)
+			var change := absf(maxf(w.bed[k], w.bed[j]) - maxf(base[k], base[j]))
+			if change > biggest:
+				biggest = change
+				best = Vector2i(axis, k)
+	assert(biggest > 0, "fixture must exercise a moving substrate")
+	var xy := w.beaver_face_position(best.x, best.y)
+	var p := Vector3(xy.x, world.land.height_at(xy.x, xy.y), xy.y)
+	world.restoration.command("barrier", p)
+	var player: Dictionary = world.restoration.barriers[-1].duplicate()
+	assert(w.place_beaver_branch({"axis": best.x, "cell": best.y}))
+	w.speaker_face = best
+	var placed_id: StringName = w.barriers[-1].barrier_id
+	var old_crest := w.barriers[-1].crest
+	advance(4)
+	var wood: ForestBarrier
+	var post: ForestBarrier
+	for b in w.barriers:
+		if b.barrier_id == placed_id:
+			wood = b
+		if b.barrier_id == player.id:
+			post = b
+	var j := best.y + (1 if best.x == 0 else w.resolution)
+	var moved_crest := maxf(w.bed[best.y], w.bed[j]) + w.BEAVER_STICK_RISE_M
+	assert(absf(moved_crest - old_crest) > 1e-12, "known moving bed positive control")
+	assert(wood.crest == moved_crest and post.crest == player.crest)
+	var committed: Dictionary = world._world_snapshot()
+	assert(world._restore_world(committed))
+	advance(1)
+	var next: Dictionary = world._world_snapshot()
+	assert(world._restore_world(committed))
+	advance(1)
+	var resumed: Dictionary = world._world_snapshot()
+	assert(
+		next.models == resumed.models and next.scene.beaver_sticks == resumed.scene.beaver_sticks
+	)
+	assert(w.speaker_face == best and absf(w.balance_error()) < 1e-6)
+	var result := {
+		"passed": true,
+		"settling_delta_m": moved_crest - old_crest,
+		"manual_fixed": true,
+		"valley_exact": true,
+		"balance_m3": w.balance_error()
+	}
+	FileAccess.open("res://artifacts/beaver-valley-bed-check.json", FileAccess.WRITE).store_string(
+		JSON.stringify(result, "  ")
+	)
+	print("BEAVER_VALLEY_BED ", JSON.stringify(result))

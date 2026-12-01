@@ -52,12 +52,12 @@ func inspect_spawn(animals: ForestAnimals, wide := true) -> Dictionary:
 				point.x < animals.land.settings.extent and point.z < animals.land.settings.extent
 			)
 			points.append({"id": id, "species": str(d.species_id), "x": point.x, "z": point.z})
-			if i % 2 == 0:
+			if i % d.founder_group_size == 0:
 				groups.append({"point": xz, "spacing": d.founder_pair_spacing_m})
 				low = low.min(xz)
 				high = high.max(xz)
 			else:
-				var mate: Vector3 = animals.positions[id - 1]
+				var mate: Vector3 = animals.positions[id - i % d.founder_group_size]
 				assert(xz.distance_to(Vector2(mate.x, mate.z)) <= 2.3)
 				assert(animals.sexes[id] != animals.sexes[id - 1])
 		offset += d.initial_count

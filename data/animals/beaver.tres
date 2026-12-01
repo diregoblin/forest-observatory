@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="ForestAnimalDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/animal_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+metadata/population_label = "Бобры"
+species_id = &"castor_fiber"
+display_name = "Речной бобр"
+latin_name = "Castor fiber"
+description = "Полуводный растительноядный грызун с широким плоским хвостом. В этой модели семейная группа ищет локально шумящие участки потока и укладывает конечный начальный запас ветвей. Рубка деревьев, рост хатки и пополнение запаса не моделируются."
+source_url = "https://animaldiversity.org/accounts/Castor_fiber/"
+initial_count = 3
+founder_group_size = 3
+initial_age_years = 3.0
+initial_elements = Vector3(3.8, 0.38, 0.038)
+minimum_body_carbon_kg = 2.1
+maximum_body_carbon_kg = 4.3
+hungry_fraction = 0.45
+lifespan_years = 17.0
+basal_carbon_kg_day = 0.075
+intake_carbon_kg_day = 0.50
+movement_carbon_kg_m = 0.00013
+movement_m_biological_s = 0.00042
+maximum_segment_m = 0.85
+sense_radius_m = 16.0
+bite_reach_m = 0.7
+home_range_m = 40.0
+selection_height_m = 0.42
+selection_radius_m = 0.65
+cover_minimum_height_m = 0.5
+shelter_kind = "береговое убежище"
+shelter_form = "burrow"
+shelter_radius_m = 0.7
+can_swim = true
+swim_speed_fraction = 0.95
+swim_cost_multiplier = 1.1
+flood_depth_m = 0.13
+branch_work_interval_s = 5400.0
+part_shapes = PackedStringArray("barrel", "ellipsoid", "ellipsoid", "ellipsoid", "ellipsoid", "ellipsoid", "ellipsoid", "ellipsoid", "ellipsoid", "box", "ellipsoid", "barrel", "ellipsoid", "barrel", "ellipsoid", "ellipsoid", "ellipsoid", "ellipsoid", "ellipsoid", "ellipsoid", "box", "ellipsoid", "barrel", "ellipsoid", "barrel", "taper", "ellipsoid", "ellipsoid", "ellipsoid", "ellipsoid", "ellipsoid", "ellipsoid", "ellipsoid", "ellipsoid", "ellipsoid", "ellipsoid", "ellipsoid")
+part_dimensions = Array[Vector3]([Vector3(0.43, 0.36, 0.78), Vector3(0.37, 0.32, 0.42), Vector3(0.265, 0.25, 0.32), Vector3(0.138, 0.108, 0.138), Vector3(0.074, 0.045, 0.04), Vector3(0.028, 0.032, 0.027), Vector3(0.007, 0.008, 0.008), Vector3(0.075, 0.076, 0.045), Vector3(0.047, 0.048, 0.014), Vector3(0.023, 0.028, 0.015), Vector3(0.098, 0.165, 0.12), Vector3(0.079, 0.042, 0.128), Vector3(0.122, 0.165, 0.145), Vector3(0.11499999999999999, 0.042, 0.2), Vector3(0.138, 0.108, 0.138), Vector3(0.074, 0.045, 0.04), Vector3(0.028, 0.032, 0.027), Vector3(0.007, 0.008, 0.008), Vector3(0.075, 0.076, 0.045), Vector3(0.047, 0.048, 0.014), Vector3(0.023, 0.028, 0.015), Vector3(0.098, 0.165, 0.12), Vector3(0.079, 0.042, 0.128), Vector3(0.122, 0.165, 0.145), Vector3(0.11499999999999999, 0.042, 0.2), Vector3(0.128, 0.13, 0.215), Vector3(0.184, 0.047, 0.357), Vector3(0.0546, 0.007, 0.012), Vector3(0.0546, 0.007, 0.012), Vector3(0.07592, 0.007, 0.012), Vector3(0.07592, 0.007, 0.012), Vector3(0.07696, 0.007, 0.012), Vector3(0.07696, 0.007, 0.012), Vector3(0.06448, 0.007, 0.012), Vector3(0.06448, 0.007, 0.012), Vector3(0.0468, 0.007, 0.012), Vector3(0.0468, 0.007, 0.012)])
+part_offsets = Array[Vector3]([Vector3(0, 0.23, -0.07), Vector3(0, 0.245, 0.16), Vector3(0, 0.3, 0.36), Vector3(-0.062, 0.272, 0.489), Vector3(-0.021, 0.319, 0.528), Vector3(-0.12, 0.34, 0.418), Vector3(-0.132, 0.348, 0.423), Vector3(-0.109, 0.389, 0.284), Vector3(-0.109, 0.392, 0.303), Vector3(-0.013, 0.237, 0.533), Vector3(-0.148, 0.104, 0.173), Vector3(-0.157, 0.034, 0.213), Vector3(-0.158, 0.104, -0.224), Vector3(-0.167, 0.034, -0.184), Vector3(0.062, 0.272, 0.489), Vector3(0.021, 0.319, 0.528), Vector3(0.12, 0.34, 0.418), Vector3(0.132, 0.348, 0.423), Vector3(0.109, 0.389, 0.284), Vector3(0.109, 0.392, 0.303), Vector3(0.013, 0.237, 0.533), Vector3(0.148, 0.104, 0.173), Vector3(0.157, 0.034, 0.213), Vector3(0.158, 0.104, -0.224), Vector3(0.167, 0.034, -0.184), Vector3(0, 0.125, -0.42), Vector3(0, 0.077, -0.63), Vector3(-0.02247, 0.107, -0.555), Vector3(0.02247, 0.107, -0.555), Vector3(-0.031243999999999997, 0.104, -0.599), Vector3(0.031243999999999997, 0.104, -0.599), Vector3(-0.031672, 0.1, -0.642), Vector3(0.031672, 0.1, -0.642), Vector3(-0.026536, 0.091, -0.685), Vector3(0.026536, 0.091, -0.685), Vector3(-0.01926, 0.084, -0.731), Vector3(0.01926, 0.084, -0.731)])
+part_rotations = Array[Vector3]([Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(-10, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(-10, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(-18, 180, 0), Vector3(-7, 0, 0), Vector3(-7, -23, 0), Vector3(-7, 23, 0), Vector3(-7, -23, 0), Vector3(-7, 23, 0), Vector3(-7, -23, 0), Vector3(-7, 23, 0), Vector3(-7, -23, 0), Vector3(-7, 23, 0), Vector3(-7, -23, 0), Vector3(-7, 23, 0)])
+part_colors = Array[Color]([Color(0.4039, 0.2549, 0.1804, 1), Color(0.4353, 0.2863, 0.2078, 1), Color(0.4706, 0.3176, 0.2275, 1), Color(0.6039, 0.4471, 0.3294, 1), Color(0.2078, 0.1804, 0.1765, 1), Color(0.1255, 0.1098, 0.0980, 1), Color(0.9098, 0.8863, 0.8392, 1), Color(0.4706, 0.3176, 0.2275, 1), Color(0.5765, 0.4392, 0.3569, 1), Color(0.7725, 0.5373, 0.2784, 1), Color(0.4353, 0.2863, 0.2078, 1), Color(0.3059, 0.2353, 0.2039, 1), Color(0.4353, 0.2863, 0.2078, 1), Color(0.3059, 0.2353, 0.2039, 1), Color(0.6039, 0.4471, 0.3294, 1), Color(0.2078, 0.1804, 0.1765, 1), Color(0.1255, 0.1098, 0.0980, 1), Color(0.9098, 0.8863, 0.8392, 1), Color(0.4706, 0.3176, 0.2275, 1), Color(0.5765, 0.4392, 0.3569, 1), Color(0.7725, 0.5373, 0.2784, 1), Color(0.4353, 0.2863, 0.2078, 1), Color(0.3059, 0.2353, 0.2039, 1), Color(0.4353, 0.2863, 0.2078, 1), Color(0.3059, 0.2353, 0.2039, 1), Color(0.4039, 0.2549, 0.1804, 1), Color(0.3176, 0.2667, 0.2431, 1), Color(0.3843, 0.3059, 0.2549, 1), Color(0.3843, 0.3059, 0.2549, 1), Color(0.3843, 0.3059, 0.2549, 1), Color(0.3843, 0.3059, 0.2549, 1), Color(0.3843, 0.3059, 0.2549, 1), Color(0.3843, 0.3059, 0.2549, 1), Color(0.3843, 0.3059, 0.2549, 1), Color(0.3843, 0.3059, 0.2549, 1), Color(0.3843, 0.3059, 0.2549, 1), Color(0.3843, 0.3059, 0.2549, 1)])
+part_roles = PackedStringArray("body", "body", "head", "head", "nose", "eye", "eye", "ear", "ear", "head", "leg", "paw", "leg", "paw", "head", "nose", "eye", "eye", "ear", "ear", "head", "leg", "paw", "leg", "paw", "tail", "tail", "tail", "tail", "tail", "tail", "tail", "tail", "tail", "tail", "tail", "tail")
+part_pivots = Array[Vector3]([Vector3(0, 0.23, -0.07), Vector3(0, 0.245, 0.16), Vector3(0, 0.3, 0.36), Vector3(0, 0.3, 0.36), Vector3(0, 0.3, 0.36), Vector3(0, 0.3, 0.36), Vector3(0, 0.3, 0.36), Vector3(-0.103, 0.365, 0.284), Vector3(-0.103, 0.365, 0.284), Vector3(0, 0.3, 0.36), Vector3(-0.148, 0.167, 0.173), Vector3(-0.148, 0.167, 0.173), Vector3(-0.158, 0.167, -0.224), Vector3(-0.158, 0.167, -0.224), Vector3(0, 0.3, 0.36), Vector3(0, 0.3, 0.36), Vector3(0, 0.3, 0.36), Vector3(0, 0.3, 0.36), Vector3(0.103, 0.365, 0.284), Vector3(0.103, 0.365, 0.284), Vector3(0, 0.3, 0.36), Vector3(0.148, 0.167, 0.173), Vector3(0.148, 0.167, 0.173), Vector3(0.158, 0.167, -0.224), Vector3(0.158, 0.167, -0.224), Vector3(0, 0.16, -0.376), Vector3(0, 0.16, -0.376), Vector3(0, 0.16, -0.376), Vector3(0, 0.16, -0.376), Vector3(0, 0.16, -0.376), Vector3(0, 0.16, -0.376), Vector3(0, 0.16, -0.376), Vector3(0, 0.16, -0.376), Vector3(0, 0.16, -0.376), Vector3(0, 0.16, -0.376), Vector3(0, 0.16, -0.376), Vector3(0, 0.16, -0.376)])

@@ -9,6 +9,7 @@ extends Resource
 @export var source_url := ""
 @export var life_cycle := "Многолетнее животное"
 @export var initial_count := 1
+@export_range(1, 8) var founder_group_size := 2
 @export var founder_pair_spacing_m := 18.0
 @export var initial_age_years := 1.0
 @export var initial_elements := Vector3(1.2, .12, .012)  # kg C, N, P.
@@ -42,6 +43,9 @@ extends Resource
 @export var insect_diet := false
 @export var scavenges := false
 @export var flight_height_m := 0.0
+## Biological seconds of uninterrupted near-face work per bundle; zero disables
+## hydraulic engineering. Builders establish their founder group on a wet bank.
+@export var branch_work_interval_s := 0.0
 @export var can_swim := false
 @export var swim_speed_fraction := .4
 @export var swim_cost_multiplier := 2.5
@@ -104,6 +108,9 @@ extends Resource
 
 func validate() -> void:
 	assert(not str(species_id).is_empty() and initial_count >= 0)
+	assert(founder_group_size >= 1 and founder_group_size <= 8)
+	assert(is_finite(branch_work_interval_s) and branch_work_interval_s >= 0)
+	assert(branch_work_interval_s == 0 or can_swim)
 	assert(founder_pair_spacing_m > 0 and is_finite(founder_pair_spacing_m))
 	assert(initial_age_years >= 0 and lifespan_years > initial_age_years)
 	assert(

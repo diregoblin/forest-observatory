@@ -270,6 +270,7 @@ func step(dt: float, cover: PackedFloat64Array) -> void:
 	plants.land.surface_delta = offset
 	assert(water.native.set_bed(bed))
 	water.bed = bed
+	water.settle_beaver_wood()
 	water._rebuild_crests()
 	for i in plants.positions.size():
 		plants.positions[i].y = (

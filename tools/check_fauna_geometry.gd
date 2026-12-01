@@ -1,6 +1,6 @@
 extends "res://tools/check_animals.gd"
 
-const FAUNA = ["hare", "fox", "bank_vole", "thrush", "boar"]
+const FAUNA = ["hare", "fox", "bank_vole", "thrush", "boar", "beaver"]
 
 
 func specimen(name: String, gene := .5) -> Dictionary:
@@ -105,7 +105,7 @@ func _run() -> void:
 			s.view.free()
 	var report := {
 		"passed": true,
-		"species": 5,
+		"species": FAUNA.size(),
 		"records": records,
 		"unchanged_models": true,
 		"resource_only_geometry": true,

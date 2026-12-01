@@ -46,6 +46,8 @@ var hud := ForestHud.new()
 var soil_layer_visibility := {}
 var soil_layer_fog_enabled := false
 var dam_view := ForestBarrierView.new()
+var speaker_marker := Label3D.new()
+var beaver_wood_view := preload("res://scripts/beaver_wood_view.gd").new()
 var sim_speed := settings.initial_speed
 var paused := false
 var render_accum := 0.0
@@ -177,11 +179,19 @@ func _ready() -> void:
 	)
 	water_view.material_override.set_shader_parameter("spatial_rain", true)
 	camera.water_surface = water_view.display_stage_at
+	animals_view.display_water_stage = water_view.display_stage_at
 	terrain.configure_bank_display(water_view)
 	add_child(turf_cards)
 	turf_cards.configure(terrain, camera, vegetation, water_view, painterly_style)
+	add_child(speaker_marker)
+	speaker_marker.text = "♫ Динамик"
+	speaker_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	speaker_marker.pixel_size = .008
+	speaker_marker.modulate = Color(.96, .77, .24)
+	speaker_marker.visible = false
 	add_child(dam_view)
 	dam_view.configure(barrier, settings.dam_height)
+	add_child(beaver_wood_view)
 	add_child(hud)
 	hud.configure(settings, animals.definitions)
 	camera.input_blocked = _camera_controls_blocked
@@ -388,6 +398,7 @@ func _process(dt: float) -> void:
 		render_accum = fmod(render_accum, settings.water_display_interval_s)
 		water.sync_fields()
 		water_view.refresh()
+		beaver_wood_view.refresh(water.barriers)
 		terrain.sync_bank_water()
 	vegetation_accum += dt
 	if vegetation_accum >= .5 and habitat_display_tick != ecology_clock.ticks:
@@ -608,6 +619,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_toggle_rain()
 		KEY_B:
 			_toggle_dam()
+		KEY_L:
+			if not camera.controls_blocked() and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
+				_toggle_beaver_speaker(get_viewport().get_mouse_position())
+				get_viewport().set_input_as_handled()
 		KEY_SPACE:
 			_toggle_pause()
 		KEY_F:
@@ -634,7 +649,7 @@ func _toggle_soil_layers() -> void:
 		soil_layer_fog_enabled = atmosphere.world_env.fog_enabled
 		atmosphere.world_env.fog_enabled = false
 		hud.fungi_map.visible = false
-		for view in [vegetation, water_view, fungi_view, habitat_view, animals_view]:
+		for view in [vegetation, water_view, fungi_view, habitat_view, animals_view, beaver_wood_view]:
 			soil_layer_visibility[view] = view.visible
 		_refresh_soil_layers()
 	else:
@@ -687,6 +702,9 @@ func _view(index: int) -> void:
 		animal_view_cursors[definition_id] = animal_id
 		var height: float = animals.definitions[definition_id].selection_height_m
 		var target: Vector3 = animals.positions[animal_id] + Vector3.UP * height * .44
+		var submitted := animals_view.display_shape(animal_id)
+		if not submitted.is_empty():
+			target = submitted.bounds.get_center()  # A swimmer may be well above its bed.
 		camera.position = target + Vector3(3.2, 2.2, 4.5) * clampf(height, .18, 1.2)
 		camera.look_at(target)
 		camera.yaw = camera.rotation.y
@@ -729,6 +747,35 @@ func _toggle_rain() -> void:
 			else "Осадки выключены до следующего погодного фронта. Ручей продолжает стекать."
 		)
 	)
+
+
+func _toggle_beaver_speaker(screen_point: Vector2) -> void:
+	_finish_model_work(true)
+	if water.speaker_face != ForestWatershed.NO_SPEAKER:
+		water.speaker_face = ForestWatershed.NO_SPEAKER
+		_refresh_beaver_speaker_marker()
+		hud.notice("Динамик убран. Остался только шум воды.")
+		return
+	var hit: Variant = _ground_hit(screen_point, 12.0 if camera.walking else settings.extent * 1.5)
+	if hit == null:
+		hud.notice("Наведи курсор на землю в долине.")
+		return
+	var face := water.nearest_internal_face(Vector2(hit.x, hit.z))
+	if face == ForestWatershed.NO_SPEAKER:
+		hud.notice("Динамик можно поставить только в пределах долины.")
+		return
+	water.speaker_face = face
+	_refresh_beaver_speaker_marker()
+	hud.notice("Динамик · x %.0f, z %.0f м · слышен бобрам в радиусе 18 м. L — убрать." % [
+		speaker_marker.position.x, speaker_marker.position.z])
+
+
+func _refresh_beaver_speaker_marker() -> void:
+	var face := water.speaker_face
+	speaker_marker.visible = face != ForestWatershed.NO_SPEAKER
+	if speaker_marker.visible:
+		var p := water.beaver_face_position(face.x, face.y)
+		speaker_marker.position = Vector3(p.x, camera.ground_at(Vector3(p.x, 0, p.y)) + .9, p.y)
 
 
 func _toggle_dam() -> void:
@@ -936,6 +983,8 @@ func _world_snapshot() -> Dictionary:
 			"sim_speed": sim_speed,
 			"raining": water.raining,
 			"barrier": barrier_enabled,
+			"beaver_sticks": water.beaver_sticks(),
+			"beaver_speaker": water.speaker_face,
 			"season_preview": season_preview,
 			"paused_before_preview": paused_before_preview,
 			"camera_position": camera.position,
@@ -983,6 +1032,9 @@ func _restore_world(state: Dictionary) -> bool:
 			return false
 	if not scene.get("selection") is Dictionary:
 		return false
+	var speaker: Variant = scene.get("beaver_speaker", ForestWatershed.NO_SPEAKER)
+	if not water.valid_speaker(speaker):
+		return false
 	var follow_id: Variant = scene.get("camera_follow_id", -1)
 	var follow_point: Variant = scene.get("camera_follow_point", Vector3.ZERO)
 	var walking: Variant = scene.get("camera_walking", false)
@@ -1028,10 +1080,15 @@ func _restore_world(state: Dictionary) -> bool:
 	habitat_display_tick = -1
 	water.sync_fields()
 	water.raining = scene.raining
+	water.speaker_face = speaker
+	_refresh_beaver_speaker_marker()
 	barrier_enabled = scene.barrier
 	# Native crests were restored together with model reserves; reconstruct only
 	# facade bookkeeping, never silently rerun/advance the hydraulic model.
 	water.barriers.clear()
+	water.crest_x = state.models.water.crest_x.duplicate()
+	water.crest_z = state.models.water.crest_z.duplicate()
+	water.barriers.append_array(water.beaver_obstacles(scene.get("beaver_sticks", []), water.bed))
 	if barrier_enabled:
 		water.barriers.append(barrier)
 	if restoration != null:
@@ -1067,6 +1124,9 @@ func _restore_world(state: Dictionary) -> bool:
 		vegetation._apply_fall_pose(id, vegetation.treefall.pose(saved_falls[id]))
 	fungi.sync_fields()
 	fungi_view.refresh()
+	# Swimmers and restored geometry must use the newly submitted water, even while paused.
+	water_view.refresh(true)
+	beaver_wood_view.refresh(water.barriers)
 	animals_view.rebuild()
 	habitat_view.paused = paused
 	habitat_view.refresh(_display_climate())
@@ -1074,7 +1134,6 @@ func _restore_world(state: Dictionary) -> bool:
 		_draw_presentation()
 	else:
 		animals_view.refresh(clampf(ecology_clock.pending_s / settings.ecology_step_s, 0, 1))
-	water_view.refresh(true)
 	dam_view.visible = barrier_enabled
 	atmosphere.set_rain(water.raining)
 	atmosphere.set_season(_display_climate())
@@ -1157,19 +1216,6 @@ func _compatible_world_state(state: Dictionary) -> bool:
 			return false
 		if models.restoration.step_count != models.clock.get("ticks"):
 			return false
-		var obstacles: Array[ForestBarrier] = []
-		if state.scene.barrier:
-			obstacles.append(barrier)
-		for b in models.restoration.barriers:
-			obstacles.append(restoration.obstacle_from(b))
-		var crests := ForestWatershed.crests_for(
-			saved_bed, water.resolution, water.cell_size, obstacles
-		)
-		if (
-			crests.east != models.water.get("crest_x")
-			or crests.south != models.water.get("crest_z")
-		):
-			return false
 		var planted_count := 0
 		var imported_elements := PackedFloat64Array([0.0, 0.0, 0.0])
 		for id in models.restoration.supplies:
@@ -1185,6 +1231,23 @@ func _compatible_world_state(state: Dictionary) -> bool:
 			var key: String = ["imported_c", "imported_n", "imported_p"][axis]
 			if not _same_time(models.plants.get(key), imported_elements[axis]):
 				return false
+	var bed: Variant = models.water.get("bed")
+	if not bed is PackedFloat64Array or bed.size() != water.resolution * water.resolution:
+		return false
+	var sticks: Variant = state.scene.get("beaver_sticks", [])
+	var built: Variant = water.beaver_obstacles(sticks, bed)
+	if built == null or (settings.scenario_id == "wasteland" and not built.is_empty()):
+		return false
+	var obstacles: Array[ForestBarrier] = []
+	obstacles.append_array(built)
+	if state.scene.barrier:
+		obstacles.append(barrier)
+	if restoration != null:
+		for b in models.restoration.barriers:
+			obstacles.append(restoration.obstacle_from(b))
+	var crests := ForestWatershed.crests_for(bed, water.resolution, water.cell_size, obstacles)
+	if crests.east != models.water.get("crest_x") or crests.south != models.water.get("crest_z"):
+		return false
 	var selection: Dictionary = state.scene.selection
 	if not selection.is_empty():
 		if (
@@ -1787,7 +1850,7 @@ func _return_to_menu() -> void:
 	get_tree().change_scene_to_file("res://start.tscn")
 
 
-func _ground_hit(screen_point: Vector2) -> Variant:
+func _ground_hit(screen_point: Vector2, reach_m := 12.0) -> Variant:
 	var renderer = painterly_style.pixel_renderer
 	if not renderer.contains_screen_point(screen_point):
 		return null
@@ -1797,7 +1860,7 @@ func _ground_hit(screen_point: Vector2) -> Variant:
 	# Terrain3D surface, including slope and evolving bed, within tool reach.
 	var previous := origin
 	for i in range(1, 97):
-		var point := origin + direction * (i * .125)
+		var point := origin + direction * (i * reach_m / 96.0)
 		var ground := camera.ground_at(point)
 		if point.y <= ground:
 			var low := previous
@@ -1918,6 +1981,7 @@ func _process_timelapse(dt: float) -> void:
 	terrain.set_surface_season(_display_climate())
 	water.sync_fields()
 	water_view.refresh(true)
+	beaver_wood_view.refresh(water.barriers)
 	terrain.refresh_ecology(soil, water, groundcover)
 	vegetation.refresh_trees(_display_climate())
 	fungi.sync_fields()

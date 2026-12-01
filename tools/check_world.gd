@@ -5,6 +5,42 @@ static func run(world) -> void:
 	# Exercise the actual composed models, not a second toy save implementation.
 	world.paused = true
 	var original: Dictionary = world._world_snapshot()
+	# A placed acoustic stimulus is part of a reproducible world, not a phantom
+	# water source. Project onto a dry bank and use the real cursor ray handler.
+	var site := Vector3(73, 0, 138)
+	site.y = world.camera.ground_at(site)
+	world.camera.position = site + Vector3(0, 9, 7)
+	world.camera.look_at(site)
+	world.painterly_style.pixel_renderer._sync_camera()
+	var pixel: Vector2 = world.painterly_style.pixel_renderer.screen_position(site)
+	world._toggle_beaver_speaker(pixel)
+	var live_face: Vector2i = world.water.speaker_face
+	assert(live_face != ForestWatershed.NO_SPEAKER and world.speaker_marker.visible)
+	assert(
+		(
+			Vector2(site.x, site.z).distance_to(
+				world.water.beaver_face_position(live_face.x, live_face.y)
+			)
+			< 4
+		)
+	)
+	var placed: Dictionary = world._world_snapshot()
+	assert(placed.models.water == original.models.water)
+	world._toggle_beaver_speaker(pixel)
+	assert(
+		world.water.speaker_face == ForestWatershed.NO_SPEAKER and not world.speaker_marker.visible
+	)
+	assert(world._restore_world(placed) and world.speaker_marker.visible)
+	assert(
+		(
+			world.water.speaker_face == live_face
+			and world._world_snapshot().models.water == original.models.water
+		)
+	)
+	placed.scene.beaver_speaker = Vector2i(-1, 0)
+	assert(not world._restore_world(placed) and world.water.speaker_face == live_face)
+	assert(world._restore_world(original) and not world.speaker_marker.visible)
+	placed.clear()
 	var budget: PackedFloat64Array = world._ecosystem_budget()
 	var path := "res://artifacts/world-roundtrip.bin"
 	assert(ForestWorldState.write(path, original) == OK)
@@ -92,6 +128,30 @@ static func run(world) -> void:
 		world.animals.alarm_serial == 0 and world.habitat.traffic == before.models.habitat.traffic
 	)
 	assert(world._restore_world(before))
+	# Act on a committed world, then compare both native momentum/reserves and the
+	# facade ledger through an actual restore. A manual obstacle must coexist.
+	var prefix: Dictionary = world._world_snapshot()
+	var face := {"axis": 1, "cell": world.water.index_at(230.0, 180.0)}
+	assert(world.water.place_beaver_branch(face))
+	world._toggle_dam()
+	var built: Dictionary = world._world_snapshot()
+	assert(built.scene.beaver_sticks.size() > prefix.scene.beaver_sticks.size())
+	world._advance_world(world.settings.ecology_step_s)
+	var next_built: Dictionary = world._world_snapshot()
+	assert(world._restore_world(prefix) and world._restore_world(built))
+	assert(world.water.beaver_sticks() == built.scene.beaver_sticks)
+	assert(world.water.crest_z == built.models.water.crest_z)
+	world._advance_world(world.settings.ecology_step_s)
+	var resumed_built: Dictionary = world._world_snapshot()
+	assert(resumed_built.models == next_built.models)
+	assert(resumed_built.scene.beaver_sticks == next_built.scene.beaver_sticks)
+	var bad_sticks: Dictionary = built.duplicate(true)
+	bad_sticks.scene.beaver_sticks.pop_back()
+	assert(not world._restore_world(bad_sticks) and world._world_snapshot() == resumed_built)
+	bad_sticks = built.duplicate(true)
+	bad_sticks.scene.beaver_sticks.append(Vector2i(10, -1))
+	assert(not world._restore_world(bad_sticks) and world._world_snapshot() == resumed_built)
+	assert(world._restore_world(prefix))
 	# Full production sequence, including animal returns after fungal advances.
 	for tick in 32:
 		world._advance_world(world.settings.ecology_step_s)
@@ -115,6 +175,8 @@ static func run(world) -> void:
 		"coupled_ticks_for_budget": 33,
 		"injected_nitrogen_detected": true,
 		"binary_roundtrip": true,
+		"beaver_sticks_and_manual_barrier_exact_continuation": true,
+		"speaker_cursor_placement_roundtrip": true,
 		"exact_continuation": true,
 		"atomic_late_rejection": true,
 		"personal_record_rejection_atomic": true,

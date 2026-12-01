@@ -27,6 +27,8 @@ var motion_bounds: Array[Dictionary] = []
 var display_bounds_cache := {}
 var captured_frame := {}
 var displayed_heights := {}
+# Optional, submitted CPU water images only (safe while the coupled worker is busy).
+var display_water_stage: Callable
 
 
 func _init() -> void:
@@ -262,6 +264,7 @@ func capture_frame() -> Dictionary:
 			basis *= Basis(Vector3.FORWARD, PI / 2)
 		var points: PackedVector3Array = model.path_history[id].points.duplicate()
 		var swimming := model.is_swimming(id)
+		var floor_y := PackedFloat32Array()
 		var flying := (
 			d.flight_height_m > 0
 			and model.alive[id]
@@ -274,6 +277,7 @@ func capture_frame() -> Dictionary:
 			if not model.alive[id]:
 				points[k].y += .1
 			if swimming:
+				floor_y.append(points[k].y)
 				var cell: int = model.water.index_at(points[k].x, points[k].z)
 				points[k].y = maxf(
 					points[k].y,
@@ -302,6 +306,9 @@ func capture_frame() -> Dictionary:
 				"alive": bool(model.alive[id])
 			}
 		)
+		if swimming:
+			bodies[-1]["swim_floor_y"] = floor_y
+			bodies[-1]["swim_draft"] = d.selection_height_m * scale * .38
 	captured_frame = {
 		"end_s": model.elapsed_s / model.land.settings.year_speed_multiplier,
 		"step_s": model.land.settings.ecology_step_s,
@@ -335,7 +342,22 @@ func advance_display(frame: Dictionary, alpha: float, smooth_turns := false) -> 
 		var basis: Basis = body.basis
 		if smooth_turns:
 			basis = Transform3D(body.start_basis).interpolate_with(Transform3D(basis), alpha).basis
-		var submitted := Transform3D(basis, _path_position(body, alpha))
+		var origin := _path_position(body, alpha)
+		if body.has("swim_floor_y") and display_water_stage.is_valid():
+			var stage: Vector2 = display_water_stage.call(origin)
+			var segment := _path_segment(body, alpha)
+			var floor_y: float = body.swim_floor_y[segment]
+			if segment > 0:
+				var t: float = body.times[-1] * clampf(alpha, 0, 1)
+				var w: float = (
+					(t - body.times[segment - 1])
+					/ maxf(1e-12, body.times[segment] - body.times[segment - 1])
+				)
+				floor_y = lerpf(body.swim_floor_y[segment - 1], floor_y, w)
+			# The 4 m solver cells are not steps in the visible water. Reconstruct
+			# the same smooth stage as the shader, without raising anyone on a dry bank.
+			origin.y = maxf(floor_y, stage.x - body.swim_draft) if stage.y >= .001 else floor_y
+		var submitted := Transform3D(basis, origin)
 		if submitted_transforms.get(id) != submitted:
 			multi.set_instance_transform(0, submitted)
 			submitted_transforms[id] = submitted
@@ -474,7 +496,9 @@ func selection_shape(id: int) -> Dictionary:
 func _motion_clip(id: int, traveling := false) -> String:
 	var d: ForestAnimalDefinition = model.definitions[model.species[id]]
 	var action: String = model.actions[id]
-	var moving := action in ["seek_food", "seek_cover", "explore", "flee", "hunt", "search_prey"]
+	var moving := (
+		action in ["seek_food", "seek_cover", "explore", "flee", "hunt", "search_prey", "seek_flow"]
+	)
 	var clip := "idle"
 	if model.is_swimming(id):
 		clip = "swim"
@@ -482,7 +506,7 @@ func _motion_clip(id: int, traveling := false) -> String:
 		clip = "fly" if d.flight_height_m > 0 else ("hop" if d.gait == "hop" else "walk")
 	elif action == "sleep":
 		clip = "sleep"
-	elif action in ["eat", "root"]:
+	elif action in ["eat", "root", "place_branch"]:
 		clip = "feed"
 	elif action == "survey":
 		clip = "alert"
@@ -552,6 +576,18 @@ static func valid_frame(frame: Variant, population: int) -> bool:
 			return false
 		if body.points.is_empty() or body.points.size() != body.times.size():
 			return false
+		if body.has("swim_floor_y") or body.has("swim_draft"):
+			if (
+				not body.get("swim_floor_y") is PackedFloat32Array
+				or body.swim_floor_y.size() != body.points.size()
+				or not body.get("swim_draft") is float
+				or not is_finite(body.swim_draft)
+				or body.swim_draft <= 0
+			):
+				return false
+			for value in body.swim_floor_y:
+				if not is_finite(value):
+					return false
 		var previous := -1.0
 		for k in body.points.size():
 			if (
