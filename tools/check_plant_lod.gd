@@ -33,12 +33,34 @@ func _run() -> void:
 	scene._process(.01)
 	assert(absf(scene.vegetation.wind_time_s - phase_before - .04) < .000001)
 	assert(scene.vegetation.impostor_assets.size() == scene.settings.plants.size())
-	# Building materials/mips must not mutate resources used by subsequent
-	# species (several species share each source leaf mask), even on Dummy.
-	scene.vegetation._rebuild_membership()
-	assert(scene.vegetation.impostor_assets.size() == scene.settings.plants.size())
-	scene.vegetation.refresh_trees(scene._display_climate())
 	var v: ForestVegetation = scene.vegetation
+	var original: Vector3 = scene.trees.positions[0]
+	var group := v.batch_for(0)
+	var mesh := group.multimesh.mesh
+	var id_key := v.member_groups[0]
+	var climate: Dictionary = scene._display_climate()
+	# Even when the clock is unchanged, restored transforms must replace stale
+	# submitted/picking state. Pure pose changes do not invalidate the batch.
+	scene.trees.positions[0].y += 1
+	v.restore_population()
+	v.refresh_trees(climate)
+	assert(v.batch_for(0) == group)
+	assert(v.displayed_shapes[0].transform.origin == scene.trees.positions[0])
+	# A same-size save can move an ID to a different tile; retain species geometry
+	# but reassign actual membership, then return to the original model/pose.
+	scene.trees.positions[0].x = fposmod(
+		original.x + scene.settings.extent * .5, scene.settings.extent
+	)
+	v.restore_population()
+	v.refresh_trees(climate)
+	assert(v.member_groups[0] != id_key and v.batch_for(0) != group)
+	assert(v.batch_for(0).multimesh.mesh == mesh)
+	assert(v.tree_members[v.member_groups[0]][v.member_slots[0]] == 0)
+	scene.trees.positions[0] = original
+	v.restore_population()
+	v.refresh_trees(climate)
+	assert(v.member_groups[0] == id_key and v.batch_for(0).multimesh.mesh == mesh)
+	assert(v.impostor_assets.size() == scene.settings.plants.size())
 	for key in v.impostor_groups:
 		var near: MultiMeshInstance3D = v.tree_groups[key]
 		var far: MultiMeshInstance3D = v.impostor_groups[key]

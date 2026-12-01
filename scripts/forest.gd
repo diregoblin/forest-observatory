@@ -1139,7 +1139,7 @@ func _restore_world(state: Dictionary) -> bool:
 		presentation_s = saved_display.time_s
 		presentation_frames.assign(saved_display.frames.duplicate(true))
 	habitat_view.reset_alarm_audio(saved_alarm_serial)
-	vegetation.membership_count = -1
+	vegetation.restore_population()
 	terrain.refresh_ecology(soil, water, groundcover)
 	terrain.refresh_traffic(habitat)
 	vegetation.refresh_trees(_display_climate())
@@ -1151,7 +1151,7 @@ func _restore_world(state: Dictionary) -> bool:
 	# Swimmers and restored geometry must use the newly submitted water, even while paused.
 	water_view.refresh(true)
 	_refresh_beaver_structures()
-	animals_view.rebuild()
+	animals_view.restore_population()
 	habitat_view.paused = paused
 	habitat_view.refresh(_display_climate())
 	if use_model_worker:

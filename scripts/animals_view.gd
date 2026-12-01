@@ -5,6 +5,10 @@ extends Node3D
 ## Small populations use one merged mesh per animal, not one draw call per body part.
 var model: ForestAnimals
 var batches: Array[MultiMeshInstance3D] = []
+# Stable IDs can survive a load, but another save can reuse an ID for a
+# different species or phenotype. These are the inputs to its static mesh.
+var body_definitions: Array[ForestAnimalDefinition] = []
+var body_phenotypes: Array[Dictionary] = []
 var mesh_faces: Array[PackedVector3Array] = []
 var displayed_transforms := {}
 var submitted_transforms := {}
@@ -189,30 +193,37 @@ func _create_body(id: int) -> void:
 	batch.add_child(player)
 	player.add_animation_library("", motion_library)
 	animation_players.append(player)
+	body_definitions.append(definition)
+	body_phenotypes.append(genes.duplicate())
 	batches.append(batch)
 
 
 func rebuild() -> void:
-	cargo_nodes.clear()  # Nodes are children of the batches freed below.
+	captured_frame = {}
+	_trim_bodies(0)
+	refresh()
+
+
+func restore_population() -> void:
+	# Keep the matching prefix only. Births, removed IDs or different inherited
+	# shapes can occur across saves; do not mistake equal counts for identity.
+	var keep := mini(batches.size(), model.species.size())
+	for id in keep:
+		if (
+			body_definitions[id] != model.definitions[model.species[id]]
+			or body_phenotypes[id] != model.phenotypes[id]
+		):
+			keep = id
+			break
+	_trim_bodies(keep)
+	# Crossing a timeline is not an animation transition, even for retained IDs.
+	captured_frame = {}
 	selection_cache.clear()
 	display_bounds_cache.clear()
-	captured_frame = {}
-	motion_bounds.clear()
-	for batch in batches:
-		batch.free()
-	batches.clear()
-	mesh_faces.clear()
-	face_tags.clear()
-	head_pivots.clear()
-	wing_hinges.clear()
 	animation_transitions.clear()
-	animation_players.clear()
 	animation_poses.clear()
 	animation_clips.clear()
 	animation_times.clear()
-	submitted_transforms.clear()
-	submitted_colors.clear()
-	submitted_visibility.clear()
 	refresh()
 
 
@@ -220,12 +231,8 @@ func refresh(display_alpha := 1.0) -> void:
 	advance_display(capture_frame(), display_alpha)
 
 
-func capture_frame() -> Dictionary:
-	# Called only while the model owner is joined. Detach all moving data.
-	while batches.size() < model.species.size():
-		_create_body(batches.size())
-	# Loading an earlier generation can remove later IDs; do not retain ghost meshes.
-	while batches.size() > model.species.size():
+func _trim_bodies(count: int) -> void:
+	while batches.size() > count:
 		var removed := batches.size() - 1
 		cargo_nodes.erase(removed)
 		selection_cache.erase(removed)
@@ -235,6 +242,8 @@ func capture_frame() -> Dictionary:
 		submitted_colors.erase(removed)
 		submitted_visibility.erase(removed)
 		batches.pop_back().free()
+		body_definitions.pop_back()
+		body_phenotypes.pop_back()
 		mesh_faces.pop_back()
 		face_tags.pop_back()
 		head_pivots.resize(removed)
@@ -244,6 +253,13 @@ func capture_frame() -> Dictionary:
 		animation_poses.erase(removed)
 		animation_times.erase(removed)
 		animation_clips.erase(removed)
+
+
+func capture_frame() -> Dictionary:
+	# Called only while the model owner is joined. Detach all moving data.
+	_trim_bodies(model.species.size())
+	while batches.size() < model.species.size():
+		_create_body(batches.size())
 	var bodies: Array[Dictionary] = []
 	for id in model.species.size():
 		var remains: float = model.habitat.carcass_carbon(id) if model.habitat != null else 0.0

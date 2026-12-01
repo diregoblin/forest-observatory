@@ -60,6 +60,18 @@ func verify(s: Dictionary) -> Dictionary:
 				)
 			examined += 1
 	assert(a.snapshot() == frozen)
+	# An unchanged restore preserves immutable mesh data, even when current
+	# animation or picking state differs. A same-ID different phenotype cannot.
+	view.restore_population()
+	assert(view.batches[0].multimesh.mesh == geometry)
+	var build_gene: float = a.phenotypes[0].build
+	a.phenotypes[0].build = 1.0 if build_gene < 1.0 else 0.0
+	view.restore_population()
+	assert(view.batches[0].multimesh.mesh != geometry)
+	assert(view.mesh_faces[0] != geometry.get_faces())
+	a.phenotypes[0].build = build_gene
+	view.restore_population()
+	assert(view.mesh_faces[0] == geometry.get_faces())
 	# Renderers must consume morphology, not the species identifier.
 	var before := var_to_bytes(arrays)
 	s.definition.species_id = &"unseen_resource_only_animal"

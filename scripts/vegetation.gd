@@ -61,6 +61,7 @@ func build(
 	var manifest_path := "res://art/plant-impostors/manifest.json"
 	if FileAccess.file_exists(manifest_path):
 		impostor_manifest = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
+	_build_species_geometry()
 	_rebuild_membership()
 	var rocks: Array[Transform3D] = []
 	for i in 550:
@@ -110,29 +111,12 @@ func build(
 	rock_batch = _instance_group(rock, rocks, Color(.42, .43, .36), 0)
 
 
-func _rebuild_membership() -> void:
-	treefall.clear()
-	wind.clear_canopy()
-	material_revision += 1
-	for node in tree_groups.values():
-		node.queue_free()
-	for node in impostor_groups.values():
-		node.queue_free()
-	for node in mid_groups.values():
-		node.queue_free()
-	mid_groups.clear()
-	mid_geometry.clear()
-	impostor_groups.clear()
-	impostor_assets.clear()
-	displayed_shapes.clear()
-	tree_groups.clear()
-	tree_members.clear()
-	tree_materials.clear()
-	batch_bounds.clear()
+# Meshes, triangle indices and decoded atlases belong to the immutable species
+# catalogue. Moving/adding/restoring individuals must not re-author that geometry.
+func _build_species_geometry() -> void:
 	selection_geometry.clear()
-	tree_count = 0
-	member_slots.resize(trees.species.size())
-	member_groups.resize(trees.species.size())
+	mid_geometry.clear()
+	impostor_assets.clear()
 	for s in land.settings.plants.size():
 		var definition: ForestPlantDefinition = land.settings.plants[s]
 		var mesh := ForestPlantMeshBuilder.build(definition)
@@ -152,9 +136,54 @@ func _rebuild_membership() -> void:
 			"bounds": mid_mesh.get_aabb(),
 			"uvs": ForestPlantMeshBuilder.triangle_uvs(mid_mesh)
 		}
+
+
+## After a successful restore, poses and picking caches are stale. Batch membership
+## depends only on each stable ID's species + tile, not on clock, size or reserves.
+func restore_population() -> void:
+	if member_groups.size() == trees.species.size():
+		var same_members := true
 		for i in trees.species.size():
-			if trees.species[i] != s:
-				continue
+			if member_groups[i] != _batch_key(trees.species[i], trees.positions[i]):
+				same_members = false
+				break
+		if same_members:
+			treefall.clear()
+			wind.clear_canopy()
+			displayed_shapes.clear()
+			batch_bounds.clear()
+			displayed_tick = -1
+			return
+	_rebuild_membership()
+
+
+func _rebuild_membership() -> void:
+	treefall.clear()
+	wind.clear_canopy()
+	material_revision += 1
+	for node in tree_groups.values():
+		node.queue_free()
+	for node in impostor_groups.values():
+		node.queue_free()
+	for node in mid_groups.values():
+		node.queue_free()
+	mid_groups.clear()
+	impostor_groups.clear()
+	displayed_shapes.clear()
+	tree_groups.clear()
+	tree_members.clear()
+	tree_materials.clear()
+	batch_bounds.clear()
+	tree_count = 0
+	member_slots.resize(trees.species.size())
+	member_groups.resize(trees.species.size())
+	# Preserve species/ID order: this is also the visual RNG order for initial shades.
+	var by_species: Array[PackedInt32Array] = []
+	by_species.resize(land.settings.plants.size())
+	for i in trees.species.size():
+		by_species[trees.species[i]].append(i)
+	for ids in by_species:
+		for i in ids:
 			_append_to_batch(i)
 	membership_count = trees.species.size()
 	tree_count = membership_count
