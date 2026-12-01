@@ -17,7 +17,7 @@ for name in ('native-plant-physiology-check.json', 'native-animal-queries-check.
 for name in ('alarm-trails-check.json', 'water-check.json', 'contracts.json', 'controls.json', 'ecology-check.json', 'fungi-check.json', 'understory-check.json', 'animals-check.json', 'population-check.json', 'animal-behaviour-check.json', 'fungus-pick-check.json', 'observation-check.json', 'world-check.json', 'ecosystem-check.json', 'worker-check.json', 'weather-habitat-check.json', 'initial-deadwood-check.json', 'animal-motion-check.json', 'food-web-check.json', 'place-memory-check.json', 'soil-layers-check.json', 'soil-layers-controls.json', 'boars-check.json', 'detail-distance-check.json', 'site-surface-check.json', 'wild-understory-check.json'):
     Path('artifacts', name).unlink(missing_ok=True)
 PY
-for name in hydro fauna; do
+for name in hydro fauna wood; do
   rm -f "artifacts/beaver-${name}-check.json"
   timeout 60 ./tools/run.sh --headless --script "res://tools/check_beaver_${name}.gd" > "artifacts/beaver-${name}-check.log" 2>&1
   python - "$name" <<'CHECK'
@@ -28,6 +28,11 @@ assert json.loads(stem.with_suffix(".json").read_text())["passed"] is True
 assert "ERROR:" not in stem.with_suffix(".log").read_text()
 CHECK
 done
+timeout 100 ./tools/run.sh --headless --script res://tools/check_beaver_world.gd -- --floodplain > artifacts/beaver-world-regression.log 2>&1
+grep -q '"passed": true' artifacts/beaver-world-floodplain-check.json
+! grep -q 'ERROR:' artifacts/beaver-world-regression.log || exit 1
+timeout 60 ./tools/run.sh --headless --script res://tools/check_floodplain_entry.gd > artifacts/beaver-entry.log 2>&1
+grep -q 'FLOODPLAIN_ENTRY passed' artifacts/beaver-entry.log
 timeout 45 ./tools/run.sh --headless --script res://tools/check_spring.gd > artifacts/spring-check.log 2>&1
 timeout 90 ./tools/run.sh --headless --script res://tools/check_water.gd > artifacts/water-check.log 2>&1
 timeout 30 ./tools/run.sh --headless --script res://tools/check_water_chunks.gd > artifacts/water-chunks-check.log 2>&1

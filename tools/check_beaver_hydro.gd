@@ -35,7 +35,7 @@ func _initialize() -> void:
 	assert(faces.east == w.crest_x and faces.south == w.crest_z)
 	var other := land.channel_barrier()
 	w.set_barrier(other, true)
-	assert(w.barriers.has(other) and w.barriers.size() == 5)
+	assert(w.barriers.has(other) and w.barriers.size() == w.BEAVER_FACE_CAP + 1)
 	w.set_barrier(other, false)
 	assert(w.crest_x == faces.east and w.crest_z == faces.south)
 	assert(open.depth == w.depth, "placing sticks cannot itself invent retained water")
@@ -81,10 +81,11 @@ func _initialize() -> void:
 	assert(w.depth == fresh.depth and w.flux_x == fresh.flux_x and w.flux_z == fresh.flux_z)
 	assert(w.beaver_obstacles([Vector2i(0, w.resolution - 1)], w.bed) == null)
 	assert(not w.place_beaver_branch({"axis": 2, "cell": 0}))
-	for i in range(w.beaver_sticks().size(), w.BEAVER_STOCK):
+	# No global bootstrap stock: building on distinct valid faces continues
+	# beyond 36, still bounded by per-face capacity and the material owner.
+	for i in 40:
 		assert(w.place_beaver_branch({"axis": 0, "cell": i}))
-	assert(not w.place_beaver_branch({"axis": 0, "cell": 0}))
-	assert(w.beaver_target(site).is_empty() and w.beaver_candidates(site).is_empty())
+	assert(w.beaver_sticks().size() > 36 and not w.beaver_candidates(site).is_empty())
 	var result := {
 		"passed": true,
 		"face": k,
@@ -95,7 +96,7 @@ func _initialize() -> void:
 		"balance_m3": w.balance_error(),
 		"speaker_dry": true,
 		"playable_speaker_roundtrip": true,
-		"stock_cap": w.BEAVER_STOCK,
+		"face_cap": w.BEAVER_FACE_CAP,
 		"resume_exact": true
 	}
 	var f := FileAccess.open("res://artifacts/beaver-hydro-check.json", FileAccess.WRITE)

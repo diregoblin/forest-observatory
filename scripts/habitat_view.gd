@@ -17,6 +17,7 @@ var observer: Camera3D
 var bugs := MultiMeshInstance3D.new()
 var footprints := MultiMeshInstance3D.new()
 var homes := MultiMeshInstance3D.new()
+var cut_stumps := MultiMeshInstance3D.new()
 var rootplates := MultiMeshInstance3D.new()
 var sound := AudioStreamPlayer3D.new()
 var chirp: AudioStreamWAV
@@ -87,6 +88,12 @@ func configure(model: ForestHabitat, camera: Camera3D, ground: Terrain3D = null)
 	root.height = .20
 	root.radial_segments = 8
 	_batch(rootplates, root, 256, Color(.19, .135, .07))
+	var stump := CylinderMesh.new()
+	stump.bottom_radius = .22
+	stump.top_radius = .06
+	stump.height = .43
+	stump.radial_segments = 9
+	_batch(cut_stumps, stump, 256, Color(.58, .38, .19))
 	chirp = _tone(true)
 	rustle = _tone(false)
 	sound.max_distance = 45
@@ -108,7 +115,7 @@ func configure(model: ForestHabitat, camera: Camera3D, ground: Terrain3D = null)
 func refresh(climate: Dictionary) -> void:
 	# Called only while the main thread owns the models. Cache all bounded
 	# candidates, so camera-only updates during a worker tick read no model data.
-	_candidates = {bugs: [], footprints: [], homes: [], rootplates: []}
+	_candidates = {bugs: [], footprints: [], homes: [], rootplates: [], cut_stumps: []}
 	var t: float = climate.get("weather_time_s", 0.0)
 	set_weather_time(t)
 	for k in ForestHabitat.GRID * ForestHabitat.GRID:
@@ -156,6 +163,8 @@ func refresh(climate: Dictionary) -> void:
 		var d: ForestAnimalDefinition = habitat.animals.definitions[habitat.animals.species[id]]
 		if not habitat.animals.alive[id] or d.flight_height_m > 0:
 			continue
+		if habitat.animals._has_lodge(id):
+			continue  # One shared lodge mesh replaces the individual burrow markers.
 		var point := habitat.animals.home_positions[id]
 		if not habitat.animals._dry(point, d):
 			continue
@@ -189,6 +198,10 @@ func refresh(climate: Dictionary) -> void:
 		if not habitat.plants.fallen[id] or habitat.plants.dead_c[id] <= .01:
 			continue
 		var radius := clampf(habitat.plants.size[id] * .65, .25, 1.8)
+		if habitat.plants.cut_stems.has(id):
+			var p := habitat.plants.positions[id] + Vector3.UP * (.10 + .205 * radius)
+			_candidates[cut_stumps].append([Transform3D(Basis.from_scale(Vector3.ONE * radius), p), Color.WHITE, Color()])
+			continue
 		var position := habitat.plants.positions[id] + Vector3.UP * radius * .7
 		var basis := Basis(Vector3.RIGHT, PI / 2).scaled(Vector3(radius, 1, radius))
 		_candidates[rootplates].append([Transform3D(basis, position), Color.WHITE, Color()])
@@ -234,6 +247,7 @@ func advance_display() -> void:
 			insect_view_distance_m,
 			footprint_view_distance_m,
 			home_view_distance_m,
+			rootplate_view_distance_m,
 			rootplate_view_distance_m
 		]
 	)
@@ -250,7 +264,7 @@ func advance_display() -> void:
 	_display_dirty = false
 	last_submitted_instances = 0
 	bugs.material_override.set_shader_parameter("view_distance_m", insect_view_distance_m)
-	var nodes := [bugs, footprints, homes, rootplates]
+	var nodes := [bugs, footprints, homes, rootplates, cut_stumps]
 	for index in nodes.size():
 		var node: MultiMeshInstance3D = nodes[index]
 		var count := 0

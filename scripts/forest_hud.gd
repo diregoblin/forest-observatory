@@ -113,7 +113,7 @@ func configure(settings: ForestSettings, animal_definitions: Array = []) -> void
 	var labels := ["Над кронами", "У ручья", "У преграды", "Грибная поляна"]
 	for definition in animal_definitions:
 		labels.append(definition.get_meta(&"population_label", definition.display_name))
-	labels.append("Тихий ключ")
+	labels.append("Бобровая хатка" if settings.floodplain_terraces else "Тихий ключ")
 	for index in labels.size():
 		view_selector.get_popup().add_item(labels[index], index + 1)
 	view_selector.get_popup().id_pressed.connect(

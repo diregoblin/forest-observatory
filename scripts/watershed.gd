@@ -1,11 +1,9 @@
 class_name ForestWatershed
 extends RefCounted
 
-## Engineering stock is counted in coarse bundles of sticks, not metres of
-## timber or unaccounted ecosystem C. Each placed bundle is a persistent,
-## ordinary ForestBarrier; there is no separate fuel counter to diverge on load.
-const BEAVER_STOCK := 36
-const BEAVER_FACE_CAP := 4
+## Timber supply belongs to the animals/trees. Geometry has no colony stock
+## counter: each submerged course remains an ordinary restorable crest.
+const BEAVER_FACE_CAP := 12  # 1.68 m maximum above the higher adjacent bed.
 const BEAVER_STICK_RISE_M := .14
 const BEAVER_HEARING_M := 18.0
 const BEAVER_PREFIX := "beaver:"
@@ -72,8 +70,14 @@ func _init(land: ForestLandscape) -> void:
 				source_indices.append(k)
 			var d := absf(x - landscape.channel_x(z))
 			depth[k] = (
-				maxf(0.0, 0.65 - (bed[k] - landscape.height_at(landscape.channel_x(z), z)))
-				if d < 10.0
+				maxf(
+					0.0,
+					(
+						config.initial_channel_depth_m
+						- (bed[k] - landscape.height_at(landscape.channel_x(z), z))
+					)
+				)
+				if d < config.initial_channel_half_width_m
 				else 0.0
 			)
 			depth[k] = maxf(depth[k], landscape.initial_spring_depth(x, z))
@@ -243,7 +247,11 @@ func _beaver_obstacle(face: Vector2i, level: int, elevation: PackedFloat64Array)
 ## Decode the small placement ledger before committing a whole-world restore.
 ## All geometry, IDs and elevations are derived from the recorded faces.
 func beaver_obstacles(sticks: Variant, elevation: PackedFloat64Array) -> Variant:
-	if not sticks is Array or sticks.size() > BEAVER_STOCK or elevation.size() != bed.size():
+	if (
+		not sticks is Array
+		or sticks.size() > 2 * resolution * (resolution - 1) * BEAVER_FACE_CAP
+		or elevation.size() != bed.size()
+	):
 		return null
 	var result: Array[ForestBarrier] = []
 	var counts := {}
@@ -285,8 +293,6 @@ func _listen(
 	if not position.is_finite():
 		return {}
 	var sticks := beaver_sticks()
-	if sticks.size() >= BEAVER_STOCK:
-		return {}
 	var counts := {}
 	for face in sticks:
 		counts[face] = int(counts.get(face, 0)) + 1
@@ -348,7 +354,7 @@ func place_beaver_branch(target: Dictionary) -> bool:
 	var face := Vector2i(axis, k)
 	var sticks := beaver_sticks()
 	var level := sticks.count(face) + 1
-	if sticks.size() >= BEAVER_STOCK or level > BEAVER_FACE_CAP:
+	if level > BEAVER_FACE_CAP:
 		return false
 	var b := _beaver_obstacle(face, level, bed)
 	# This centred, sub-face span crosses exactly one pair of cell centres.
@@ -537,7 +543,7 @@ func load_state(path: String) -> bool:
 	):
 		return false
 	var restored_barriers: Array[ForestBarrier] = []
-	var restored_sticks: Array[Vector2i] = []
+	var counts := {}
 	for entry in state.barriers:
 		if (
 			not entry is Dictionary
@@ -561,12 +567,8 @@ func load_state(path: String) -> bool:
 			if parts.size() != 4 or not parts[1].is_valid_int() or not parts[2].is_valid_int():
 				return false
 			var face := Vector2i(parts[1].to_int(), parts[2].to_int())
-			var level := restored_sticks.count(face) + 1
-			if (
-				not _internal_face(face.x, face.y)
-				or restored_sticks.size() >= BEAVER_STOCK
-				or level > BEAVER_FACE_CAP
-			):
+			var level := int(counts.get(face, 0)) + 1
+			if not _internal_face(face.x, face.y) or level > BEAVER_FACE_CAP:
 				return false
 			var expected := _beaver_obstacle(face, level, saved.bed)
 			if (
@@ -576,7 +578,7 @@ func load_state(path: String) -> bool:
 				or expected.crest != barrier.crest
 			):
 				return false
-			restored_sticks.append(face)
+			counts[face] = level
 		restored_barriers.append(barrier)
 	var expected_crests := crests_for(saved.bed, resolution, cell_size, restored_barriers)
 	if (

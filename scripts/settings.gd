@@ -14,6 +14,9 @@ extends Resource
 @export var water_theta := 0.8  # Parallel-face momentum weighting.
 @export var max_froude := 1.0  # Declared local-inertial regime limit, not full SWE.
 @export var rainfall_m_s := 30.0 / 1000.0 / 3600.0
+@export var floodplain_terraces := false
+@export var initial_channel_depth_m := .65
+@export var initial_channel_half_width_m := 10.0
 @export var headwater_m3_s := 2.0
 @export var headwater_length := 12.0
 @export var headwater_width := 14.0
@@ -76,6 +79,8 @@ func validate() -> void:
 	assert(water_step > 0 and water_step <= 5)
 	assert(water_cfl > 0 and water_cfl <= .5 and manning_n > 0)
 	assert(water_theta >= 0 and water_theta <= 1 and max_froude > 0)
+	assert(initial_channel_depth_m >= 0 and is_finite(initial_channel_depth_m))
+	assert(initial_channel_half_width_m > 0 and is_finite(initial_channel_half_width_m))
 	assert(rainfall_m_s >= 0 and headwater_m3_s >= 0 and evaporation_m_s >= 0)
 	assert(is_finite(spring_flow_m3_s) and spring_flow_m3_s >= 0)
 	assert(spring_fraction.x > 0 and spring_fraction.x < 1)

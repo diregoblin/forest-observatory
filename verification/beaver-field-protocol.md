@@ -10,3 +10,5 @@ Separate the location rule from locomotion. In each arm, use the actual ForestWa
 ## Sensitivity (separate from primary comparison)
 
 The four seeds produced remarkably similar channel shapes at 45% of valley length. They are four runs in one class of valley, not four independent river morphologies. Before running secondary cases, choose reaches centered at 25%, 65%, 80%, shift the measurement bounds with the listener, and otherwise keep the test identical. Report all sites, including speaker-unavailable and budget failures. Do not pool these as independent field observations.
+
+The archived fixed-listener results in `2026-12-01-beaver-field.md` were produced at `d9a97d0` (four layers per face, 36 bootstrap bundles); use that revision for exact reproduction. Subsequent mobile builders harvest accounted timber and may raise a face by up to twelve layers. The newer playable floodplain and its independent paired criterion are described in [the backwater protocol](beaver-floodplain-protocol.md).

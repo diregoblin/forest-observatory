@@ -30,6 +30,11 @@ var seed_p := PackedFloat64Array()
 var leaf_carbon := PackedFloat64Array()
 var fallen := PackedByteArray()
 var fallen_age_s := PackedFloat64Array()
+# For a cut stem, this FRACTION of its ordinary dead stock is still movable
+# branchwood. Never another stock in element totals. Proportional decay and
+# insect feeding on dead wood therefore consume their share automatically.
+const CUT_BRANCH_FRACTION := 0.30
+var cut_stems := {}  # Stable plant ID -> remaining fraction (zero keeps the stump history).
 var fruit_c := PackedFloat64Array()  # Subset of seed_c, not another stock.
 var reserved_seed_c := PackedFloat64Array()  # Subset of seed_c held by carriers.
 var _habitat_ref: WeakRef
@@ -978,6 +983,80 @@ func _height(i: int) -> float:
 	return size[i] * land.settings.plants[species[i]].reference_height_m
 
 
+## kg C available in transportable branches, not the whole bole or leaves.
+## A live tree can supply its crown only once. Ineligible and spent ID -> 0.
+func available_wood_c(id: int) -> float:
+	if id < 0 or id >= species.size():
+		return 0.0
+	if alive[id]:
+		if land.settings.plants[species[id]].growth_form != &"tree":
+			return 0.0
+		return maxf(0.0, biomass_c[id] - leaf_carbon[id]) * CUT_BRANCH_FRACTION
+	return dead_c[id] * float(cut_stems.get(id, 0.0))
+
+
+func wood_source_at(origin: Vector2, radius_m: float, bundle_c: float) -> int:
+	if not origin.is_finite() or not is_finite(radius_m) or not is_finite(bundle_c):
+		return -1
+	if radius_m < 0 or bundle_c <= 0:
+		return -1
+	var best := -1
+	var limit := radius_m * radius_m
+	for i in positions.size():
+		var delta := Vector2(positions[i].x, positions[i].z) - origin
+		var d2 := delta.length_squared()
+		if d2 > limit or (best >= 0 and d2 == limit) or available_wood_c(i) < bundle_c:
+			continue
+		limit = d2
+		best = i
+	return best
+
+
+## Called only once the worker stands within reach. 'toward' is an XZ world
+## destination. Returns a paid complete bundle, not a promise or a partial log.
+func cut_wood(id: int, bundle_c: float, toward: Vector2) -> Vector3:
+	if not is_finite(bundle_c) or bundle_c <= 0 or not toward.is_finite():
+		return Vector3.ZERO
+	# Quantize at the existing Vector3 fauna boundary before deciding eligibility.
+	var amount := Vector3(bundle_c, 0, 0).x
+	var available := available_wood_c(id)
+	if not is_finite(amount) or amount <= 0 or amount > available:
+		return Vector3.ZERO
+	if alive[id]:
+		_die(id)
+		fallen[id] = 1
+		var direction := toward - Vector2(positions[id].x, positions[id].z)
+		if direction.length_squared() > .000001:
+			yaw[id] = fposmod(direction.angle(), TAU)
+	var fraction := amount / dead_c[id]
+	var bundle := Vector3(amount, dead_n[id] * fraction, dead_p[id] * fraction)
+	dead_c[id] -= bundle.x
+	dead_n[id] -= bundle.y
+	dead_p[id] -= bundle.z
+	cut_stems[id] = maxf(0.0, (available - amount) / dead_c[id])
+	exported_kg_c += bundle.x
+	exported_kg_n += bundle.y
+	exported_kg_p += bundle.z
+	var d: ForestPlantDefinition = land.settings.plants[species[id]]
+	size[id] = pow(dead_c[id] / d.biomass_kg_c, 1.0 / 3.0)
+	revision += 1
+	return bundle
+
+
+## Strip bark and tender tips from a previously cut crown. The gnawed
+## splinters are no longer transportable but stay in on-site deadwood;
+## only the actual edible bite leaves the plant's C/N/P balance.
+func strip_cut_twigs(id: int, requested_c: float) -> Vector3:
+	const EDIBLE_TWIG_SHARE := .20  # Scenario parameter, not a measured digestibility.
+	if not cut_stems.has(id) or not is_finite(requested_c) or requested_c <= 0:
+		return Vector3.ZERO
+	var available := available_wood_c(id)
+	var bite := cut_wood(id, minf(requested_c, available * EDIBLE_TWIG_SHARE), Vector2.ZERO)
+	if bite.x > 0:
+		cut_stems[id] = maxf(0, available - bite.x / EDIBLE_TWIG_SHARE) / dead_c[id]
+	return bite
+
+
 func harvest(id: int, requested_carbon_kg: float) -> Vector3:
 	if (
 		id < 0
@@ -1066,6 +1145,7 @@ func inspect(id: int) -> Dictionary:
 		"phosphorus_kg": biomass_p[id] + dead_p[id],
 		"dead_carbon_kg": dead_c[id],
 		"fallen": bool(fallen[id]),
+		"cut_stem": cut_stems.has(id),
 		"fruit_carbon_kg": fruit_c[id],
 		"seed_carbon_kg": seed_c[id],
 		"propagule_kind": d.propagule_kind,
@@ -1079,7 +1159,11 @@ func inspect(id: int) -> Dictionary:
 		{
 			"Древесина":
 			(
-				"валежник · %.1f биолет" % (fallen_age_s[id] / ForestClimate.YEAR_S)
+				(
+					"свалено бобрами · осталось %.2f кг C переносимых ветвей" % available_wood_c(id)
+					if cut_stems.has(id)
+					else "валежник · %.1f биолет" % (fallen_age_s[id] / ForestClimate.YEAR_S)
+				)
 				if fallen[id]
 				else "на корню"
 			),
@@ -1154,6 +1238,7 @@ func metrics() -> Dictionary:
 		"litter_kg_p": litter_kg_p,
 		"recruits": recruits,
 		"deaths": deaths,
+		"cut_stems": cut_stems.size(),
 		"soil_uptake_n_kg": soil_uptake_n_kg,
 		"soil_uptake_p_kg": soil_uptake_p_kg,
 		"dead_carbon_kg": _sum(dead_c),
@@ -1179,6 +1264,8 @@ func _sum(values: PackedFloat64Array) -> float:
 
 func snapshot() -> Dictionary:
 	var result := {"version": 5, "configuration": _configuration(), "rng_state": rng.state}
+	if not cut_stems.is_empty():
+		result["cut_stems"] = cut_stems.duplicate()
 	for field in _array_fields():
 		result[field] = get(field).duplicate()
 	for field in _scalar_fields():
@@ -1397,6 +1484,21 @@ func restore(state: Dictionary) -> bool:
 			or (state.alive[i] and state.size[i] <= 0)
 		):
 			return false
+	var cuts: Variant = state.get("cut_stems", {})
+	if not cuts is Dictionary or cuts.size() > count:
+		return false
+	for id in cuts:
+		if not id is int or id < 0 or id >= count or not state.fallen[id]:
+			return false
+		if land.settings.plants[state.species[id]].growth_form != &"tree":
+			return false
+		if (
+			not cuts[id] is float
+			or not is_finite(cuts[id])
+			or cuts[id] < 0
+			or cuts[id] > CUT_BRANCH_FRACTION
+		):
+			return false
 	for field in _scalar_fields():
 		if not state.has(field) or not is_finite(state[field]) or state[field] < 0:
 			return false
@@ -1448,6 +1550,7 @@ func restore(state: Dictionary) -> bool:
 	for element in 3:
 		if absf(errors[element]) > 1e-7 * maxf(1.0, totals[element]):
 			return false
+	cut_stems = cuts.duplicate()
 	for field in _array_fields():
 		set(field, state[field].duplicate())
 	for field in _scalar_fields():

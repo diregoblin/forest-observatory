@@ -12,6 +12,8 @@ var submitted_colors := {}
 var submitted_visibility := {}
 var primitive_meshes := {}
 var body_material := ShaderMaterial.new()
+var cargo_nodes := {}  # Sparse: only builders ever allocate a visible bundle.
+var cargo_mesh: Mesh
 var animation_players: Array[AnimationPlayer] = []
 var animation_poses := {}
 var animation_clips := {}
@@ -191,6 +193,7 @@ func _create_body(id: int) -> void:
 
 
 func rebuild() -> void:
+	cargo_nodes.clear()  # Nodes are children of the batches freed below.
 	selection_cache.clear()
 	display_bounds_cache.clear()
 	captured_frame = {}
@@ -224,6 +227,7 @@ func capture_frame() -> Dictionary:
 	# Loading an earlier generation can remove later IDs; do not retain ghost meshes.
 	while batches.size() > model.species.size():
 		var removed := batches.size() - 1
+		cargo_nodes.erase(removed)
 		selection_cache.erase(removed)
 		display_bounds_cache.erase(removed)
 		motion_bounds.pop_back()
@@ -306,6 +310,8 @@ func capture_frame() -> Dictionary:
 				"alive": bool(model.alive[id])
 			}
 		)
+		if model.carried_wood.has(id):
+			bodies[-1]["hauling"] = true
 		if swimming:
 			bodies[-1]["swim_floor_y"] = floor_y
 			bodies[-1]["swim_draft"] = d.selection_height_m * scale * .38
@@ -337,6 +343,8 @@ func advance_display(frame: Dictionary, alpha: float, smooth_turns := false) -> 
 			submitted_visibility[id] = visible_count
 			last_gpu_writes += 1
 		if hidden:
+			if cargo_nodes.has(id):
+				cargo_nodes[id].hide()
 			continue
 		var body: Dictionary = frame.bodies[id]
 		var basis: Basis = body.basis
@@ -362,6 +370,20 @@ func advance_display(frame: Dictionary, alpha: float, smooth_turns := false) -> 
 			multi.set_instance_transform(0, submitted)
 			submitted_transforms[id] = submitted
 			last_gpu_writes += 1
+		if body.get("hauling", false):
+			if not cargo_nodes.has(id):
+				var stick := MeshInstance3D.new()
+				if cargo_mesh == null:
+					cargo_mesh = preload("res://scripts/beaver_wood_view.gd")._limbs()
+				stick.mesh = cargo_mesh
+				batches[id].add_child(stick)
+				cargo_nodes[id] = stick
+			cargo_nodes[id].transform = submitted * Transform3D(
+				Basis.from_scale(Vector3(1.16, .48, .60)), head_pivots[id] + Vector3(0, -.06, .18)
+			)
+			cargo_nodes[id].show()
+		elif cargo_nodes.has(id):
+			cargo_nodes[id].hide()
 		displayed_transforms[id] = parent_transform * submitted
 		displayed_heights[id] = body.height
 		if is_inside_tree():
@@ -497,7 +519,7 @@ func _motion_clip(id: int, traveling := false) -> String:
 	var d: ForestAnimalDefinition = model.definitions[model.species[id]]
 	var action: String = model.actions[id]
 	var moving := (
-		action in ["seek_food", "seek_cover", "explore", "flee", "hunt", "search_prey", "seek_flow"]
+		action in ["seek_food", "seek_cover", "explore", "flee", "hunt", "search_prey", "seek_flow", "seek_wood", "haul_lodge"]
 	)
 	var clip := "idle"
 	if model.is_swimming(id):
@@ -506,7 +528,7 @@ func _motion_clip(id: int, traveling := false) -> String:
 		clip = "fly" if d.flight_height_m > 0 else ("hop" if d.gait == "hop" else "walk")
 	elif action == "sleep":
 		clip = "sleep"
-	elif action in ["eat", "root", "place_branch"]:
+	elif action in ["eat", "root", "place_branch", "cut_wood", "build_lodge", "strip_bark"]:
 		clip = "feed"
 	elif action == "survey":
 		clip = "alert"
@@ -575,6 +597,8 @@ static func valid_frame(frame: Variant, population: int) -> bool:
 		):
 			return false
 		if body.points.is_empty() or body.points.size() != body.times.size():
+			return false
+		if not body.get("hauling", false) is bool:
 			return false
 		if body.has("swim_floor_y") or body.has("swim_draft"):
 			if (

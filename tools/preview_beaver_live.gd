@@ -25,7 +25,8 @@ func _run() -> void:
 		return
 	root.size = Vector2i(720, 450)
 	DirAccess.make_dir_recursive_absolute(OUT)
-	var config: ForestSettings = load("res://data/forest.tres").duplicate(true)
+	set_meta(&"forest_scenario", "floodplain")
+	var config := ForestScenarios.settings()
 	var land := ForestLandscape.new(config)
 	var water := ForestWatershed.new(land)
 	var soil := ForestSoil.new(water)
@@ -48,15 +49,29 @@ func _run() -> void:
 	Engine.max_fps = 15
 	var wet := false
 	var built := false
-	for tick in range(1, 65):
+	var finished_lodge := false
+	for tick in range(1, 601):
 		water.step(config.ecology_step_s)
 		animals.step(config.ecology_step_s * config.year_speed_multiplier)
 		water_view.refresh(true)
 		wood_view.refresh(water.barriers)
+		var colony := animals.lodge_status()
+		var loc: Vector2 = colony.position
+		var bank := Vector3(loc.x, land.height_at(loc.x, loc.y), loc.y)
+		wood_view.refresh_lodge(bank, colony.bundles, colony.required)
 		var view := animal_view
 		var frame := view.capture_frame()
 		view.model = null  # Display and pick cannot peek at future/worker-owned state.
 		view.advance_display(frame, 1.0)
+		if not report.has("haul_tick") and not animals.carried_wood.is_empty():
+			var carrier: int = animals.carried_wood.keys()[0]
+			assert(view.cargo_nodes[carrier].visible)
+			var nose: Vector3 = view.cargo_nodes[carrier].global_position
+			var facing: Basis = view.displayed_transforms[carrier].basis.orthonormalized()
+			camera.position = nose + facing * Vector3(1.4, .8, 1.3)
+			camera.look_at(nose)
+			await _photo("05-carry")
+			report["haul_tick"] = tick
 		if not wet:
 			for id in animals.species.size():
 				if animals.definitions[animals.species[id]].species_id != &"castor_fiber":
@@ -96,19 +111,26 @@ func _run() -> void:
 			report["placement_tick"] = tick
 			report["committed_bundles"] = bundle_count
 			built = true
+		if not finished_lodge and colony.bundles == colony.required:
+			camera.position = bank + Vector3(3.6, 2.1, 3.3)
+			camera.look_at(bank + Vector3.UP * .47)
+			await _photo("04-family-lodge")
+			finished_lodge = true
+			report["lodge_tick"] = tick
+			report["lodge"] = colony
 		view.model = animals
-		if wet and built:
+		if wet and built and finished_lodge:
 			break
 	report["renderer"] = RenderingServer.get_current_rendering_method()
 	report["adapter"] = adapter
-	report["passed"] = wet and built
+	report["passed"] = wet and built and finished_lodge
 	FileAccess.open(OUT + "/report.json", FileAccess.WRITE).store_string(
 		JSON.stringify(report, "  ")
 	)
 	print("BEAVER_PREVIEW ", JSON.stringify(report))
 	for child in root.get_children():
 		child.free()
-	quit(0 if wet and built else 1)
+	quit(0 if report.passed else 1)
 
 
 func _photo(label: String) -> void:

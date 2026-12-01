@@ -398,7 +398,7 @@ func _process(dt: float) -> void:
 		render_accum = fmod(render_accum, settings.water_display_interval_s)
 		water.sync_fields()
 		water_view.refresh()
-		beaver_wood_view.refresh(water.barriers)
+		_refresh_beaver_structures()
 		terrain.sync_bank_water()
 	vegetation_accum += dt
 	if vegetation_accum >= .5 and habitat_display_tick != ecology_clock.ticks:
@@ -592,6 +592,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			observation.pick(
 				renderer.ray_origin(event.position), renderer.ray_normal(event.position)
 			)
+			if settings.floodplain_terraces and observation.selected.is_empty():
+				var hit: Variant = _ground_hit(event.position, settings.extent)
+				if hit != null:
+					var k := water.index_at(hit.x, hit.z)
+					hud.notice("Промер · x %.0f, z %.0f м · глубина %.0f см" % [hit.x, hit.z, water.depth[k] * 100])
 			_refresh_observation()
 		return
 	if not event is InputEventKey or not event.pressed or event.echo:
@@ -716,7 +721,12 @@ func _view(index: int) -> void:
 	elif index == 5 + animals.definitions.size():
 		observation.selected.clear()
 		_refresh_observation()
-		camera.view_spring()
+		if settings.floodplain_terraces:
+			var site: Vector2 = animals.lodge_position
+			camera.view_plot(site)
+			hud.notice("Семейная хатка · %d/%d связок" % [animals.lodge_bundles, animals.LODGE_REQUIRED])
+		else:
+			camera.view_spring()
 	else:
 		camera.view(index)
 
@@ -747,6 +757,14 @@ func _toggle_rain() -> void:
 			else "Осадки выключены до следующего погодного фронта. Ручей продолжает стекать."
 		)
 	)
+
+
+func _refresh_beaver_structures() -> void:
+	beaver_wood_view.refresh(water.barriers)
+	var lodge := animals.lodge_status()
+	var p: Vector2 = lodge.position
+	var ground := land.height_at(p.x, p.y) if lodge.bundles > 0 else 0.0
+	beaver_wood_view.refresh_lodge(Vector3(p.x, ground, p.y), lodge.bundles, lodge.required)
 
 
 func _toggle_beaver_speaker(screen_point: Vector2) -> void:
@@ -1126,7 +1144,7 @@ func _restore_world(state: Dictionary) -> bool:
 	fungi_view.refresh()
 	# Swimmers and restored geometry must use the newly submitted water, even while paused.
 	water_view.refresh(true)
-	beaver_wood_view.refresh(water.barriers)
+	_refresh_beaver_structures()
 	animals_view.rebuild()
 	habitat_view.paused = paused
 	habitat_view.refresh(_display_climate())
@@ -1238,6 +1256,12 @@ func _compatible_world_state(state: Dictionary) -> bool:
 	var built: Variant = water.beaver_obstacles(sticks, bed)
 	if built == null or (settings.scenario_id == "wasteland" and not built.is_empty()):
 		return false
+	var cuts: Variant = models.plants.get("cut_stems", {})
+	if not cuts is Dictionary or cuts.size() != models.animals.get("trees_felled", 0):
+		return false
+	var paid: Variant = models.animals.get("dam_bundles", 0)
+	if not paid is int or paid < 0 or paid > built.size():
+		return false
 	var obstacles: Array[ForestBarrier] = []
 	obstacles.append_array(built)
 	if state.scene.barrier:
@@ -1348,6 +1372,9 @@ func _ecosystem_budget() -> PackedFloat64Array:
 		total[0] += animals.biomass_c[i] + animals.gestation_c[i]
 		total[1] += animals.biomass_n[i] + animals.gestation_n[i]
 		total[2] += animals.biomass_p[i] + animals.gestation_p[i]
+	var structures := animals.wood_totals()
+	for axis in 3:
+		total[axis] += structures[axis]
 	total[0] += (
 		soil.metrics().respired_kg_c
 		+ fungi.metrics().respired_kg_c
@@ -1827,6 +1854,12 @@ func _configure_game() -> void:
 	var c := land.wetland_center()
 	var z := c.y + 45
 	var x := c.x - 20
+	if settings.floodplain_terraces:
+		c = animals.lodge_position
+		# Begin on the forest side of the den, not outside the small map.
+		var side := signf(c.x - land.channel_x(c.y))
+		x = clampf(c.x + side * 7, 1, settings.extent - 1)
+		z = clampf(c.y + 5, 1, settings.extent - 1)
 	camera.position = Vector3(x, land.height_at(x, z) + camera.EYE_HEIGHT, z)
 	camera.look_at(Vector3(c.x, land.height_at(c.x, c.y) + 1, c.y))
 	camera.yaw = camera.rotation.y
@@ -1981,7 +2014,7 @@ func _process_timelapse(dt: float) -> void:
 	terrain.set_surface_season(_display_climate())
 	water.sync_fields()
 	water_view.refresh(true)
-	beaver_wood_view.refresh(water.barriers)
+	_refresh_beaver_structures()
 	terrain.refresh_ecology(soil, water, groundcover)
 	vegetation.refresh_trees(_display_climate())
 	fungi.sync_fields()

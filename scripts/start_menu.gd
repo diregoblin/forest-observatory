@@ -1,5 +1,7 @@
 extends Control
 
+const SCENARIOS := ["valley", "wasteland", "floodplain"]
+
 var choice: OptionButton
 var description: Label
 var start_button: Button
@@ -67,14 +69,14 @@ func _ready() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 20
 	panel.add_child(gap)
-	choice.add_item("Тихая долина")
-	choice.add_item("Запустение")
+	for id in SCENARIOS:
+		choice.add_item(ForestScenarios.title(id))
 	scenario = get_tree().get_meta(&"forest_last_scenario", "wasteland")
-	choice.select(1 if scenario == "wasteland" else 0)
+	choice.select(maxi(0, SCENARIOS.find(scenario)))
 	choice.custom_minimum_size.y = 44
 	choice.item_selected.connect(
 		func(index: int):
-			scenario = "wasteland" if index == 1 else "valley"
+			scenario = SCENARIOS[index]
 			_refresh()
 	)
 	panel.add_child(choice)
@@ -99,7 +101,7 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if (
 			arg.begins_with("--scenario=")
-			and arg.trim_prefix("--scenario=") in ["valley", "wasteland"]
+			and arg.trim_prefix("--scenario=") in SCENARIOS
 		):
 			scenario = arg.trim_prefix("--scenario=")
 			begin.call_deferred(false)
@@ -111,6 +113,8 @@ func _refresh() -> void:
 		if scenario == "wasteland"
 		else "Знакомый лес, ручей, ключ и заболоченная низина. Исследуй связи экосистемы и пробуй небольшие вмешательства."
 	)
+	if scenario == "floodplain":
+		description.text = "Низкий лесистый берег. Оставь ручей бобрам и посмотри, куда доберётся вода."
 	continue_button.disabled = not FileAccess.file_exists(ForestScenarios.save_path(scenario))
 
 

@@ -20,6 +20,18 @@ static var BOAR: ForestAnimalDefinition:
 	get:
 		return load("res://data/animals/boar.tres")
 const BIN_M := 8.0
+# Aggregate construction unit (kg C, not wet log weight); nutrients come with the wood.
+const WOOD_BUNDLE_C := 2.0
+const LODGE_REQUIRED := 6
+const NO_LODGE := Vector2(-1, -1)
+const OLD_BUILDER_DESCRIPTION := "Полуводный растительноядный грызун с широким плоским хвостом. В этой модели семейная группа ищет локально шумящие участки потока и укладывает конечный начальный запас ветвей. Рубка деревьев, рост хатки и пополнение запаса не моделируются."
+const LEGACY_BUILDER_TRAITS := {
+	"reproduction_enabled": false, "maturity_days": 120.0, "gestation_days": 30.0,
+	"reproduction_cooldown_days": 60.0, "newborn_fraction": .16,
+	"breeding_start_day": 60.0, "breeding_end_day": 245.0,
+	"sleep_duration_h": 0.0, "sleep_start_hour": 9.0,
+	"shelter_wind_m_s": 12.0, "shelter_rain_fraction": .35
+}
 const HISTORY_LIMIT := 16
 const ALARM_LIMIT := 32  # Per coupled tick, independent of population/render FPS.
 const NEW_BEHAVIOR_TRAITS := [
@@ -66,6 +78,16 @@ var definitions: Array = []
 var _default_stream_catalog := false
 # Transient: the current water fields are constant across biological substeps.
 var _flow_targets := {}
+# One founder family in this scenario. Only real wood can enter a carrier,
+# the lodge or a dam. Legacy/manual hydraulic geometry does not mint wood.
+var lodge_position := NO_LODGE
+var lodge_bundles := 0
+var dam_bundles := 0
+var trees_felled := 0
+var lodge_wood := PackedFloat64Array([0, 0, 0])
+var dam_wood := PackedFloat64Array([0, 0, 0])
+var carried_wood := {}  # Animal ID -> Vector3 kg C/N/P; not edible body mass.
+var _work_source := -2  # Per-tick, shared by this single family. -1: forest exhausted.
 var species_members: Array = []  # Derived append-only ID index; not authoritative state.
 var species := PackedInt32Array()
 var positions := PackedVector3Array()
@@ -238,6 +260,8 @@ func _append_animal(
 	var id := species.size()
 	species.append(s)
 	species_members[s].append(id)
+	if definition.branch_work_interval_s > 0 and lodge_position == NO_LODGE:
+		lodge_position = Vector2(position.x, position.z)
 	home_positions.append(position)
 	food_memories.append(-1)
 	danger_until_s.append(0)
@@ -497,6 +521,7 @@ func _consume_prey(id: int, prey: int, event_time: float, dt := -1.0) -> void:
 	gestation_remaining[prey] = 0
 	pregnancy_fathers[prey] = -1
 	energy_kj[prey] = 0
+	_drop_wood(prey)
 	alive[prey] = 0
 	killed_by[prey] = id
 	actions[prey] = "dead"
@@ -539,6 +564,7 @@ func _reproduce(id: int, dt: float, event_time: float) -> void:
 		return
 	if (
 		not d.reproduction_enabled
+		or (d.branch_work_interval_s > 0 and lodge_bundles < LODGE_REQUIRED)
 		or sexes[id] != 0
 		or age_years[id] * 365 < d.maturity_days
 		or reproduction_cooldown[id] > 0
@@ -745,6 +771,13 @@ func _founder_ground(point: Vector3, definition: ForestAnimalDefinition) -> bool
 func _founder_sites(definition: ForestAnimalDefinition) -> PackedVector2Array:
 	if definition.branch_work_interval_s > 0:
 		var banks := PackedVector2Array()
+		var wooded := PackedVector2Array()
+		var wooded_deep := PackedVector2Array()
+		var nearby_wood := PackedVector2Array()
+		# Establish on a wooded bank, not a map edge or a foodless shore.
+		# Prefer short drags with multiple sources; retain a dry fallback
+		# for intentionally barren/experimental worlds (never spawn wood).
+		var margin := minf(definition.sense_radius_m, land.settings.extent * .15)
 		var n: int = water.resolution
 		var dx: float = water.cell_size
 		for z in range(1, n - 1):
@@ -756,11 +789,33 @@ func _founder_sites(definition: ForestAnimalDefinition) -> PackedVector2Array:
 					maxf(water.depth[cell - 1], water.depth[cell + 1]),
 					maxf(water.depth[cell - n], water.depth[cell + n])
 				)
-				if wet_neighbor <= definition.flood_depth_m:
+				if wet_neighbor <= .02 or water.depth[cell] >= wet_neighbor:
 					continue
 				var center := Vector2(x + .5, z + .5) * dx
 				if _founder_ground(Vector3(center.x, 0, center.y), definition):
 					banks.append(center)
+					if minf(minf(center.x, center.y), minf(land.settings.extent - center.x, land.settings.extent - center.y)) < margin:
+						continue
+					var close := false
+					var sources := 0
+					var point := Vector3(center.x, 0, center.y)
+					for p in _nearby(point, definition.sense_radius_m):
+						if plants.available_wood_c(p) >= WOOD_BUNDLE_C:
+							sources += 1
+							var pos: Vector3 = plants.positions[p]
+							close = close or center.distance_squared_to(Vector2(pos.x, pos.z)) < 36.0
+					if sources > 0:
+						nearby_wood.append(center)
+					if sources >= 2 and close:
+						wooded.append(center)
+						if wet_neighbor > definition.flood_depth_m:
+							wooded_deep.append(center)
+		if not wooded_deep.is_empty():
+			return wooded_deep
+		if not wooded.is_empty():
+			return wooded
+		if not nearby_wood.is_empty():
+			return nearby_wood
 		if not banks.is_empty():
 			return banks
 	var food := PackedVector2Array()
@@ -880,6 +935,7 @@ func step(biological_dt: float) -> void:
 	assert(is_finite(biological_dt) and biological_dt > 0)
 	_home_cover_witnesses.clear()
 	_flow_targets.clear()
+	_work_source = -2
 	_home_cover_step = true
 	_rebuild_bins()  # Once per shared tick, not every locomotion substep.
 	_rebuild_insect_index()
@@ -1039,7 +1095,13 @@ func _migrate_v8(old: Dictionary) -> Dictionary:
 
 func _act(id: int, dt: float, event_time: float) -> void:
 	var definition: ForestAnimalDefinition = definitions[species[id]]
-	if not _dry(home_positions[id], definition) or not _home_has_cover(id):
+	if _has_lodge(id):
+		var home := Vector3(lodge_position.x, land.height_at(lodge_position.x, lodge_position.y), lodge_position.y)
+		if home_positions[id] != home:
+			home_positions[id] = home
+			home_changes[id] += 1
+			_event(id, "home", "Семья переселилась в построенную хатку", event_time)
+	elif not _dry(home_positions[id], definition) or not _home_has_cover(id):
 		var flooded := not _dry(home_positions[id], definition)
 		var replacement := _find_home(id)
 		if replacement != home_positions[id] and _dry(replacement, definition):
@@ -1078,15 +1140,29 @@ func _act(id: int, dt: float, event_time: float) -> void:
 	var reserve_fraction := (
 		(biomass_c[id] - _minimum_carbon(id)) / (_maximum_carbon(id) - _minimum_carbon(id))
 	)
+	# A builder that interrupts a haul to eat stays on the finite forage task
+	# until its reserves recover. Otherwise one bite immediately restarts a
+	# long round trip (or sends it back under cover), wasting the meal.
+	var refuelling := false
+	if definition.branch_work_interval_s > 0:
+		if reserve_fraction < definition.hungry_fraction and routines[id] != "refuel":
+			routines[id] = "refuel"
+			routine_time[id] = 0
+		elif routines[id] == "refuel" and reserve_fraction >= definition.sated_fraction:
+			routines[id] = "forage"
+			routine_time[id] = 0
+		refuelling = routines[id] == "refuel"
 	if (
 		heard_alarm_until_s[id] > event_time
 		and reserve_fraction > .2
-		and _dry(home_positions[id], definition)
+		and (_has_lodge(id) or _dry(home_positions[id], definition))
 	):
 		_home_action(id, dt, event_time, definition)
 		return
-	if habitat != null and needs_weather_shelter(id) and reserve_fraction > .2:
+	if habitat != null and not refuelling and reserve_fraction > .2 and needs_weather_shelter(id):
 		_home_action(id, dt, event_time, definition)
+		return
+	if refuelling and _feed_at_cut_crown(id, dt, event_time, definition):
 		return
 	if (
 		habitat != null
@@ -1111,7 +1187,7 @@ func _act(id: int, dt: float, event_time: float) -> void:
 			_remember_food(id, "insects", habitat.cell(positions[id]), positions[id], event_time)
 			_ground_feeding(id, dt, event_time, insect_food.x, request)
 			return
-	if _sleep_action(id, dt, event_time, reserve_fraction, definition):
+	if not refuelling and _sleep_action(id, dt, event_time, reserve_fraction, definition):
 		return
 	if definition.trophic_role == &"predator" and not _nearby_fruit(id, definition):
 		_hunt(id, dt, event_time)
@@ -1119,14 +1195,15 @@ func _act(id: int, dt: float, event_time: float) -> void:
 	if definition.branch_work_interval_s > 0:
 		# Feeding, danger and shelter still matter. Work cannot starve a builder.
 		if (
-			reserve_fraction >= definition.hungry_fraction
+			not refuelling and reserve_fraction >= definition.hungry_fraction
+			and age_years[id] * 365 >= 120.0
 			and _work_at_flow(id, dt, event_time, definition)
 		):
 			return
 		if routines[id] == "branch_work":
 			routines[id] = "forage"
 			routine_time[id] = 0
-	if _routine_action(id, dt, event_time, reserve_fraction, definition):
+	if not refuelling and _routine_action(id, dt, event_time, reserve_fraction, definition):
 		return
 	var hungry := reserve_fraction < definition.sated_fraction
 	if (
@@ -1232,7 +1309,7 @@ func _act(id: int, dt: float, event_time: float) -> void:
 					habitat.carry_seed(id, target)
 			routine_time[id] += dt
 			fatigue[id] = minf(1, fatigue[id] + dt / (2 * ForestClimate.DAY_S))
-			if routine_time[id] >= definition.feeding_bout_s:
+			if not refuelling and routine_time[id] >= definition.feeding_bout_s:
 				_begin_excursion(id, definition)
 		else:
 			_set_action(id, "shelter", event_time)
@@ -1258,10 +1335,117 @@ func _act(id: int, dt: float, event_time: float) -> void:
 		_begin_excursion(id, definition)
 
 
-## One local listening decision per coupled water tick, never from the view.
-## A finished/occupied face invalidates the whole group's transient choices.
+func _feed_at_cut_crown(id: int, dt: float, time: float, d: ForestAnimalDefinition) -> bool:
+	# Builders can return to crowns cut by their family. Intact trees and
+	# other dead boles aren't infinite food; bare twigs cease attracting them.
+	var source := -1
+	var nearest := d.sense_radius_m * d.sense_radius_m
+	var here := Vector2(positions[id].x, positions[id].z)
+	var site := here
+	for stem: int in plants.cut_stems:
+		var p: Vector3 = plants.positions[stem]
+		if plants.available_wood_c(stem) < .01 or p.distance_to(home_positions[id]) > d.home_range_m:
+			continue
+		var xz := Vector2(p.x, p.z)
+		var d2 := here.distance_squared_to(xz)
+		if d2 < nearest or (d2 == nearest and (source < 0 or stem < source)):
+			nearest = d2
+			source = stem
+			site = xz
+	if source < 0:
+		return false
+	targets[id] = source
+	if _work_move(id, site - here, dt, d, "seek_food", time):
+		return true
+	var request := minf(d.intake_carbon_kg_day * dt / ForestClimate.DAY_S,
+		maxf(0, _maximum_carbon(id) - biomass_c[id]) / d.assimilation_fraction)
+	var meal: Vector3 = plants.strip_cut_twigs(source, request)
+	if meal.x <= 0:
+		return false
+	_assimilate_meal(id, meal)
+	_set_action(id, "strip_bark", time)
+	return true
+
+
+func _has_lodge(id: int) -> bool:
+	return lodge_bundles == LODGE_REQUIRED and definitions[species[id]].branch_work_interval_s > 0
+
+
+func lodge_status() -> Dictionary:
+	return {"position": lodge_position, "bundles": lodge_bundles, "required": LODGE_REQUIRED,
+		"trees_felled": trees_felled, "dam_bundles": dam_bundles, "carried_bundles": carried_wood.size()}
+
+
+func wood_totals() -> Vector3:
+	var sum := Vector3.ZERO
+	for i in 3:
+		sum[i] = dam_wood[i] + lodge_wood[i]
+	for cargo: Vector3 in carried_wood.values():
+		sum += cargo
+	return sum
+
+
+func _drop_wood(id: int) -> void:
+	if carried_wood.has(id):
+		soil.deposit(positions[id], carried_wood[id], true)
+		carried_wood.erase(id)
+
+
+## Walk every leg; no material moves until the corresponding individual arrives.
+## A bank lodge can still serve as shelter as its entrance floods.
+func _work_move(id: int, offset: Vector2, dt: float, d: ForestAnimalDefinition,
+		action: String, time: float) -> bool:
+	if offset.length() <= d.bite_reach_m:
+		return false
+	routine_time[id] = 0
+	var direction := Vector3(offset.x, 0, offset.y).normalized()
+	var moved := _move(id, direction, minf(offset.length(), d.movement_m_biological_s * dt))
+	_set_action(id, action if moved else "blocked", time)
+	return true
+
+
+func _work_ready(id: int, action: String, goal: Vector2, dt: float, time: float, interval: float) -> bool:
+	var point := Vector3(goal.x, 0, goal.y)
+	if actions[id] != action or excursion_targets[id] != point:
+		routine_time[id] = 0
+	excursion_targets[id] = point
+	_set_action(id, action, time)
+	routine_time[id] += dt
+	if routine_time[id] < interval:
+		return false
+	routine_time[id] = 0
+	return true
+
+
 func _work_at_flow(id: int, dt: float, event_time: float, d: ForestAnimalDefinition) -> bool:
 	var here := Vector2(positions[id].x, positions[id].z)
+	if lodge_position == NO_LODGE:
+		return false
+	if routines[id] != "branch_work":
+		routines[id] = "branch_work"
+		routine_time[id] = 0
+	targets[id] = -1
+	if not carried_wood.has(id):
+		# Source search is centred on the family's home range, not the whole forest.
+		if not _home_cover_step or _work_source == -2:
+			_work_source = plants.wood_source_at(lodge_position, d.home_range_m * .70, WOOD_BUNDLE_C)
+		if _work_source < 0:
+			return false
+		var log_point: Vector3 = plants.positions[_work_source]
+		var source := Vector2(log_point.x, log_point.z)
+		targets[id] = _work_source
+		if _work_move(id, source - here, dt, d, "seek_wood", event_time):
+			return true
+		if _work_ready(id, "cut_wood", source, dt, event_time, d.branch_work_interval_s):
+			var standing := bool(plants.alive[_work_source])
+			var cargo: Vector3 = plants.cut_wood(_work_source, WOOD_BUNDLE_C, lodge_position)
+			if cargo.x > 0:
+				carried_wood[id] = cargo
+				if standing:
+					trees_felled += 1
+					_event(id, "cut_wood", "Повалено дерево #%d" % _work_source, event_time + dt)
+			_work_source = -2
+		return true
 	var heard: Dictionary
 	if _home_cover_step and _flow_targets.has(id):
 		heard = _flow_targets[id]
@@ -1269,31 +1453,31 @@ func _work_at_flow(id: int, dt: float, event_time: float, d: ForestAnimalDefinit
 		heard = water.beaver_target(here)
 		if _home_cover_step:
 			_flow_targets[id] = heard
-	if heard.is_empty():
+	# Alternate lodge and dam work while a lodge is unfinished. If there is
+	# no audible water, first finish shelter, then carry wood back to the bank.
+	var shelter := lodge_bundles < LODGE_REQUIRED and (lodge_bundles <= dam_bundles or heard.is_empty())
+	var site: Vector2 = lodge_position if shelter or heard.is_empty() else heard.position
+	if _work_move(id, site - here, dt, d, "haul_lodge" if shelter or heard.is_empty() else "seek_flow", event_time):
+		return true
+	if heard.is_empty() and not shelter:
 		return false
-	var site: Vector2 = heard.position
-	var goal := Vector3(site.x, 0, site.y)
-	var offset := site - here
-	targets[id] = -1
-	if routines[id] != "branch_work" or excursion_targets[id] != goal:
-		routines[id] = "branch_work"
-		routine_time[id] = 0
-		excursion_targets[id] = goal
-	if offset.length() > d.bite_reach_m:
-		routine_time[id] = 0
-		var direction := Vector3(offset.x, 0, offset.y).normalized()
-		var moved := _move(id, direction, minf(offset.length(), d.movement_m_biological_s * dt))
-		_set_action(id, "seek_flow" if moved else "blocked", event_time)
-	else:
-		if actions[id] != "place_branch":
-			routine_time[id] = 0
-		_set_action(id, "place_branch", event_time)
-		routine_time[id] += dt
-		if routine_time[id] >= d.branch_work_interval_s:
-			if water.place_beaver_branch(heard):
-				_event(id, "place_branch", "Уложена связка ветвей в месте шума воды", event_time + dt)
-			routine_time[id] = 0
+	var task := "build_lodge" if shelter else "place_branch"
+	if _work_ready(id, task, site, dt, event_time, d.branch_work_interval_s):
+		var cargo: Vector3 = carried_wood[id]
+		if shelter:
+			for k in 3:
+				lodge_wood[k] += cargo[k]
+			lodge_bundles += 1
+		elif water.place_beaver_branch(heard):
+			for k in 3:
+				dam_wood[k] += cargo[k]
+			dam_bundles += 1
 			_flow_targets.clear()
+		else:
+			_flow_targets.clear()
+			return true
+		carried_wood.erase(id)
+		_event(id, task, "Древесина доставлена в хатку" if shelter else "Уложена связка в русле или у динамика", event_time + dt)
 	return true
 
 
@@ -1383,7 +1567,7 @@ func _sleep_action(
 		< d.sleep_duration_h
 	)
 	var threshold := d.sleep_wake_reserve_fraction if actions[id] == "sleep" else d.sated_fraction
-	if not in_window or reserve < threshold or not _dry(positions[id], d):
+	if not in_window or reserve < threshold or (not _has_lodge(id) and not _dry(positions[id], d)):
 		return false
 	if positions[id].distance_to(home_positions[id]) > d.bite_reach_m:
 		_home_action(id, dt, event_time, d)
@@ -1597,6 +1781,7 @@ func _die(id: int, event_time := -1.0) -> void:
 	_set_gestation(id, Vector3.ZERO)
 	gestation_remaining[id] = 0
 	pregnancy_fathers[id] = -1
+	_drop_wood(id)
 	alive[id] = 0
 	actions[id] = "dead"
 	targets[id] = -1
@@ -1648,7 +1833,12 @@ func inspect(id: int) -> Dictionary:
 		"sleep": "спит",
 		"eat": "ест",
 		"root": "роет почву и кормится",
-		"seek_flow": "идёт на шум воды",
+		"seek_flow": "несёт древесину на шум воды",
+		"haul_lodge": "тащит ветви к хатке",
+		"build_lodge": "укладывает ветви в хатку",
+		"seek_wood": "идёт за древесиной",
+		"cut_wood": "грызёт дерево и отделяет ветви",
+		"strip_bark": "обгрызает кору и тонкие веточки с поваленной кроны",
 		"place_branch": "укладывает ветви",
 		"shelter": "в укрытии",
 		"seek_food": "ищет местный корм",
@@ -1661,6 +1851,7 @@ func inspect(id: int) -> Dictionary:
 		"search_prey": "ищет добычу",
 		"dead": "погибла" if sexes[id] == 0 else "погиб"
 	}
+	var home_name := "семейная хатка" if _has_lodge(id) else definition.shelter_kind
 	var movement_note := (
 		"Сценарно %.2f м / биологические сутки, не скорость бега"
 		% (definition.movement_m_biological_s * ForestClimate.DAY_S)
@@ -1673,7 +1864,7 @@ func inspect(id: int) -> Dictionary:
 		("плывёт · " if alive[id] and is_swimming(id) else "")
 		+ labels.get(actions[id], actions[id])
 	)
-	return {
+	var report := {
 		"kind": "animal",
 		"id": id,
 		"stable_id": id,
@@ -1716,7 +1907,7 @@ func inspect(id: int) -> Dictionary:
 		"details":
 		{
 			"Действие": action_label,
-			"Укрытие": "%s · покров %.0f %%" % [definition.shelter_kind, home_quality(id) * 100],
+			"Укрытие": "%s · покров %.0f %%" % [home_name, home_quality(id) * 100],
 			"Энергия": "%.0f кДж" % energy_kj[id],
 			"Суточный ритм": "Сон по солнечным часам; голод и опасность будят",
 			"Тревога": "Помнит угрозу" if alarm_remaining[id] > 0 else "Нет замеченной угрозы",
@@ -1772,7 +1963,7 @@ func inspect(id: int) -> Dictionary:
 			(
 				"%s · %.1f м от дома · смен %d"
 				% [
-					definition.shelter_kind,
+					home_name,
 					positions[id].distance_to(home_positions[id]),
 					home_changes[id]
 				]
@@ -1785,10 +1976,15 @@ func inspect(id: int) -> Dictionary:
 		"reproduction":
 		"Ресурсно-ограниченное" if definition.reproduction_enabled else "Отключено для этого вида"
 	}
+	if definition.branch_work_interval_s > 0:
+		report.details["Постройки семьи"] = "Хатка: %d/%d связок · плотины: %d" % [lodge_bundles, LODGE_REQUIRED, dam_bundles]
+		report.details["Лесозаготовка"] = "%d деревьев повалено · %s" % [trees_felled,
+			"несёт связку (%.1f кг C)" % WOOD_BUNDLE_C if carried_wood.has(id) else "без груза"]
+	return report
 
 
 func element_totals() -> Vector3:
-	var total := Vector3.ZERO
+	var total := wood_totals()
 	for id in species.size():
 		total += Vector3(biomass_c[id], biomass_n[id], biomass_p[id]) + _gestation_amount(id)
 	return total
@@ -1838,7 +2034,7 @@ func _configuration() -> Dictionary:
 
 
 func snapshot() -> Dictionary:
-	var state := {"version": 9, "configuration": _configuration(), "rng_state": rng.state}
+	var state := {"version": 10, "configuration": _configuration(), "rng_state": rng.state}
 	for field in _state_fields():
 		var value: Variant = get(field)
 		state[field] = (
@@ -1864,6 +2060,7 @@ func snapshot() -> Dictionary:
 
 func _state_fields() -> Array:
 	return [
+		"lodge_position", "lodge_bundles", "dam_bundles", "trees_felled", "lodge_wood", "dam_wood", "carried_wood",
 		"home_positions",
 		"food_memories",
 		"danger_until_s",
@@ -1944,12 +2141,79 @@ func restore(state: Dictionary) -> bool:
 	return false
 
 
+func _migrate_v9(old: Dictionary) -> Dictionary:
+	# Old geometry persists without retrospectively claiming any plant biomass.
+	if not old.get("configuration") is Dictionary or not old.get("species") is PackedInt32Array or not old.get("positions") is PackedVector3Array:
+		return {}
+	var m := old.duplicate(true)
+	if not m.configuration.get("definitions") is Array or m.configuration.definitions.size() != definitions.size() or m.species.size() != m.positions.size():
+		return {}
+	var site := NO_LODGE
+	for i in definitions.size():
+		var values: Variant = m.configuration.definitions[i]
+		if not values is Dictionary:
+			return {}
+		if definitions[i].branch_work_interval_s <= 0:
+			continue
+		var founder: int = m.species.find(i)
+		if founder >= 0:
+			site = Vector2(m.positions[founder].x, m.positions[founder].z)
+		if values.get("description") == OLD_BUILDER_DESCRIPTION:
+			values["description"] = definitions[i].description
+			# Only translate the exact legacy defaults, never bypass validation
+			# of unrelated behavior or another resource's configuration.
+			for k in LEGACY_BUILDER_TRAITS:
+				if values.get(k) == LEGACY_BUILDER_TRAITS[k]:
+					values[k] = definitions[i].get(k)
+	m.lodge_position = site
+	m.lodge_bundles = 0
+	m.dam_bundles = 0
+	m.trees_felled = 0
+	m.lodge_wood = PackedFloat64Array([0, 0, 0])
+	m.dam_wood = PackedFloat64Array([0, 0, 0])
+	m.carried_wood = {}
+	m.version = 10
+	return m
+
+
+func _valid_wood(state: Dictionary) -> bool:
+	var point: Vector2 = state.lodge_position
+	var builders := false
+	for d in definitions:
+		builders = builders or (d.branch_work_interval_s > 0 and d.initial_count > 0)
+	if builders != (point != NO_LODGE):
+		return false
+	if builders and (not point.is_finite() or not Rect2(Vector2.ZERO, Vector2.ONE * land.settings.extent).has_point(point)):
+		return false
+	if state.trees_felled < 0 or state.trees_felled > plants.positions.size() or state.lodge_bundles < 0 or state.lodge_bundles > LODGE_REQUIRED or state.dam_bundles < 0:
+		return false
+	if not builders and (state.trees_felled != 0 or state.dam_bundles != 0 or state.lodge_bundles != 0):
+		return false
+	for key in ["lodge", "dam"]:
+		var counts: int = state[key + "_bundles"]
+		var mass: PackedFloat64Array = state[key + "_wood"]
+		if mass.size() != 3 or absf(mass[0] - counts * WOOD_BUNDLE_C) > 1e-5 * maxi(1, counts):
+			return false
+		for k in 3:
+			if not is_finite(mass[k]) or mass[k] < 0 or (counts == 0 and mass[k] != 0):
+				return false
+	for id in state.carried_wood:
+		if not id is int or id < 0 or id >= state.species.size() or not state.alive[id] or definitions[state.species[id]].branch_work_interval_s <= 0:
+			return false
+		var cargo: Variant = state.carried_wood[id]
+		if not cargo is Vector3 or not _valid_elements(cargo) or absf(cargo.x - WOOD_BUNDLE_C) > .00001:
+			return false
+	return true
+
+
 func _restore_checked(state: Dictionary) -> bool:
 	# Full validation first: bad save never partly mutates animals or soil.
 	if state.get("version") == 8:
 		state = _migrate_v8(state)
+	if state.get("version") == 9:
+		state = _migrate_v9(state)
 	if (
-		state.get("version", 0) != 9
+		state.get("version", 0) != 10
 		or state.get("configuration", {}) != _configuration()
 		or not state.get("rng_state") is int
 	):
@@ -1958,7 +2222,7 @@ func _restore_checked(state: Dictionary) -> bool:
 		if not state.has(field) or typeof(state[field]) != typeof(get(field)):
 			return false
 	var count: int = state.species.size()
-	if not _valid_population(state):
+	if not _valid_population(state) or not _valid_wood(state):
 		return false
 	for field in [
 		"home_positions",
@@ -2062,7 +2326,7 @@ func _restore_checked(state: Dictionary) -> bool:
 			return false
 		if state.food_memories[id] < -1 or state.food_memories[id] >= plants.positions.size():
 			return false
-		if state.routines[id] not in ["forage", "explore", "survey", "recover", "branch_work"]:
+		if state.routines[id] not in ["forage", "explore", "survey", "recover", "branch_work", "refuel"]:
 			return false
 		if not is_finite(state.routine_time[id]) or state.routine_time[id] < 0:
 			return false
@@ -2117,6 +2381,7 @@ func _restore_checked(state: Dictionary) -> bool:
 				"sleep",
 				"eat",
 				"root",
+				"seek_wood", "cut_wood", "haul_lodge", "build_lodge", "strip_bark",
 				"seek_flow",
 				"place_branch",
 				"shelter",
@@ -2135,7 +2400,7 @@ func _restore_checked(state: Dictionary) -> bool:
 		var definition: ForestAnimalDefinition = definitions[state.species[id]]
 		if (
 			definition.branch_work_interval_s <= 0
-			and (state.routines[id] == "branch_work" or state.actions[id] in ["seek_flow", "place_branch"])
+			and (state.routines[id] in ["branch_work", "refuel"] or state.actions[id] in ["seek_wood", "cut_wood", "haul_lodge", "build_lodge", "seek_flow", "place_branch", "strip_bark"])
 		):
 			return false
 		if state.routines[id] == "branch_work" and state.routine_time[id] >= definition.branch_work_interval_s:
@@ -2559,6 +2824,8 @@ func _home_action(id: int, dt: float, event_time: float, d: ForestAnimalDefiniti
 
 
 func _home_has_cover(id: int) -> bool:
+	if _has_lodge(id):
+		return true
 	if not use_home_cover_witness:
 		return home_quality(id) >= .08
 	var d: ForestAnimalDefinition = definitions[species[id]]
@@ -2592,6 +2859,8 @@ func _cover_qualifies(p: int, point: Vector3, d: ForestAnimalDefinition) -> bool
 
 
 func home_quality(id: int) -> float:
+	if _has_lodge(id):
+		return 1.0
 	var d: ForestAnimalDefinition = definitions[species[id]]
 	var point := home_positions[id]
 	if not _dry(point, d):

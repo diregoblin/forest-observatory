@@ -1,5 +1,7 @@
 # Beaver family · presentation check, 2026-12-01
 
+> Historical 36-bundle prototype (`d9a97d0`). The current [ecosystem experiment](beaver-ecosystem.md) uses real tree reserves and different starting sites. Run that revision for the exact timings below.
+
 In a new valley, **Камера ▾ → Бобры** cycles through living individuals. The usual
 follow button tracks the displayed body. Underwater feet, paddle tails and the
 first submerged branches are not meant to pierce the rendered water surface.

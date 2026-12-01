@@ -59,6 +59,11 @@ func habitat_at(x: float, z: float) -> Vector4:
 		meadow *= .15
 		sand = maxf(sand, .72 * (1.0 - wetland_weight(x, z)))
 		forest = minf(forest, 1.0 - sand - meadow)
+	if settings.floodplain_terraces:
+		# A wooded low terrace, rather than the wide open meadow of the valley.
+		forest = smoothstep(3.0, 7.0, distance) * (.92 - .12 * opening)
+		sand = (1.0 - forest) * (1.0 - smoothstep(2.0, 5.0, distance))
+		meadow = (1.0 - forest - sand) * .86
 	var wet := wetland_weight(x, z)
 	meadow = lerpf(meadow, 1.0, wet)
 	forest *= 1.0 - wet
@@ -230,6 +235,22 @@ func initial_spring_depth(x: float, z: float) -> float:
 func _base_height(x: float, z: float) -> float:
 	var d := absf(x - channel_x(z))
 	var hills := noise.get_noise_2d(x, z)
+	if settings.floodplain_terraces:
+		# Glacial lowland analogue (not a surveyed site). Shallow floodable
+		# terraces are separated by rocky transverse ribs with a stream notch.
+		var phase := fposmod(z + 5.0, 38.0)
+		var rib := 1.0 - smoothstep(1.8, 6.0, absf(phase - 29.0))
+		var notch := smoothstep(1.4, 3.1, d)
+		var terrace := (.57 + .07 * hills + .003 * d + 1.72 * rib) * notch
+		var slope := pow(maxf(0.0, d - 17.0) / 16.0, 1.55) * 2.4
+		# Relict side channels behind natural levees. These depressions
+		# begin dry: only overtopping/lateral flow or seepage can fill them.
+		var backswale := (
+			(1.0 - smoothstep(2.0, 6.5, absf(d - 12.5)))
+			* (1.0 - smoothstep(3.5, 12.0, absf(phase - 16.0)))
+		)
+		var relief := terrace + slope - (1.12 if x < channel_x(z) else .72) * backswale
+		return 6.0 + (settings.extent - z) * .009 + relief
 	var relief := pow(d / 100.0, 1.55) * 14.0
 	var banks := 2.3 * (1.0 - exp(-pow(d / 12.0, 2.0)))
 	var ripples := hills * 8.0 * smoothstep(12.0, 85.0, d)

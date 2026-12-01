@@ -6,9 +6,11 @@ func _initialize() -> void:
 
 
 func run() -> void:
-	var config: ForestSettings = load("res://data/forest.tres")
+	set_meta(&"forest_scenario", "floodplain")
+	var config := ForestScenarios.settings()
+	const TICKS := 160
 	# Pre-specified dry-bank choice from the first founder (closest dry face
-	# at least 5 m away), same seed, stock and number of real model ticks.
+	# at least 5 m away), same seed, trees and number of real model ticks.
 	var arms := []
 	for active in [false, true]:
 		var land := ForestLandscape.new(config)
@@ -30,7 +32,7 @@ func run() -> void:
 		assert(dry != w.NO_SPEAKER)
 		if active:
 			w.speaker_face = dry
-		for tick in 14:
+		for tick in TICKS:
 			w.step(config.ecology_step_s)
 			a.step(config.ecology_step_s * config.year_speed_multiplier)
 		arms.append(
@@ -46,7 +48,7 @@ func run() -> void:
 	assert(
 		arms[0].dry_face == arms[1].dry_face and arms[0].dry_sticks == 0 and arms[1].dry_sticks >= 1
 	)
-	var report := {"passed": true, "ticks": 14, "arms": arms}
+	var report := {"passed": true, "ticks": TICKS, "arms": arms}
 	(
 		FileAccess
 		. open("res://artifacts/beaver-live-speaker-check.json", FileAccess.WRITE)
