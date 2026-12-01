@@ -43,8 +43,8 @@ static func run(world) -> void:
 	placed.clear()
 	var budget: PackedFloat64Array = world._ecosystem_budget()
 	var path := "res://artifacts/world-roundtrip.bin"
-	assert(ForestWorldState.write(path, original) == OK)
-	var saved := ForestWorldState.read(path)
+	assert(ForestSnapshotFile.write(path, original) == OK)
+	var saved := ForestSnapshotFile.read(path)
 	assert(saved == original, "binary checkpoint preserves packed float64 state")
 	world._advance_world(world.settings.ecology_step_s)
 	var expected: Dictionary = world._world_snapshot().models

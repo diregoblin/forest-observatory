@@ -87,7 +87,7 @@ func _run() -> void:
 			)
 			for key in world._world_models():
 				if not world._world_models()[key].restore(state.models[key]):
-					ForestWorldState.write(output_prefix + "-invalid.bin", state)
+					ForestSnapshotFile.write(output_prefix + "-invalid.bin", state)
 					push_error("Self snapshot rejected by " + key + " at tick " + str(tick + 1))
 					get_tree().quit(1)
 					return

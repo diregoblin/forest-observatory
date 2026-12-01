@@ -447,12 +447,18 @@ func _capture_presentation() -> void:
 			# Measure worker time only: include neither request debt nor buffer-full idle.
 			presentation_rate = rate
 	presentation_frames.append(frame)
-	# Independent weather sampler owns a committed copy, including snow/overrides.
-	if presentation_weather == null:
-		presentation_weather = ForestWeather.new(settings)
-	assert(presentation_weather.restore(weather.snapshot()))
+	_sync_presentation_weather()
 	while presentation_frames.size() > 4:
 		presentation_frames.pop_front()
+
+
+func _sync_presentation_weather() -> void:
+	# Only the main thread, after joining, publishes the sampled weather.
+	assert(not model_work_active)
+	if presentation_weather == null:
+		presentation_weather = ForestWeather.new(settings)
+	var restored := presentation_weather.restore(weather.snapshot())
+	assert(restored, "Could not publish the committed weather snapshot")
 
 
 func _advance_presentation(dt := 0.0) -> void:
@@ -745,7 +751,7 @@ func _toggle_rain() -> void:
 	var precipitating: bool = weather.sample(ecology_clock.sample()).precipitation_m_s > 1e-9
 	weather.toggle(precipitating)
 	if presentation_weather != null:
-		assert(presentation_weather.restore(weather.snapshot()))
+		_sync_presentation_weather()
 	var climate := weather.sample(ecology_clock.sample())
 	water.raining = climate.rain_fraction > .01
 	atmosphere.set_season(_display_climate())
@@ -1111,7 +1117,7 @@ func _restore_world(state: Dictionary) -> bool:
 		water.barriers.append(barrier)
 	if restoration != null:
 		for b in restoration.barriers:
-			water.barriers.append(restoration.obstacle_from(b))
+			water.barriers.append(ForestBarrier.from_record(b))
 		restoration_view_revision = -1
 		_sync_restoration_views(true)
 	paused = scene.paused
@@ -1268,7 +1274,7 @@ func _compatible_world_state(state: Dictionary) -> bool:
 		obstacles.append(barrier)
 	if restoration != null:
 		for b in models.restoration.barriers:
-			obstacles.append(restoration.obstacle_from(b))
+			obstacles.append(ForestBarrier.from_record(b))
 	var crests := ForestWatershed.crests_for(bed, water.resolution, water.cell_size, obstacles)
 	if crests.east != models.water.get("crest_x") or crests.south != models.water.get("crest_z"):
 		return false
@@ -1332,7 +1338,7 @@ func _same_time(value: Variant, expected: float) -> bool:
 
 
 func _save_world() -> void:
-	var error := ForestWorldState.write(_save_path(), _world_snapshot())
+	var error := ForestSnapshotFile.write(_save_path(), _world_snapshot())
 	hud.notice(
 		(
 			"Мир сохранён: растения, почва, грибы и животные."
@@ -1343,7 +1349,7 @@ func _save_world() -> void:
 
 
 func _load_world() -> void:
-	var restored := _restore_world(ForestWorldState.read(_save_path()))
+	var restored := _restore_world(ForestSnapshotFile.read(_save_path()))
 	if restored and restoration != null and hud.options_overlay.visible:
 		game_menu_was_paused = paused
 		hud.set_options_open(false)
@@ -1875,7 +1881,7 @@ func _return_to_menu() -> void:
 	var state := _world_snapshot()
 	# Opening the menu temporarily pauses; resume the actual fieldwork preference.
 	state.scene.paused = game_menu_was_paused
-	if ForestWorldState.write(_save_path(), state) != OK:
+	if ForestSnapshotFile.write(_save_path(), state) != OK:
 		hud.notice("Не удалось сохранить мир. Ты остаёшься в долине.")
 		return
 	camera.release_pointer()
@@ -1944,7 +1950,7 @@ func _sync_restoration_views(force := false) -> void:
 	for b in restoration.barriers:
 		var view := ForestBarrierView.new()
 		restoration_views.add_child(view)
-		view.configure(restoration.obstacle_from(b), .35)
+		view.configure(ForestBarrier.from_record(b), .35)
 		view.show()
 	if camera.walking:
 		camera.position.y = camera.ground_at(camera.position) + camera.EYE_HEIGHT

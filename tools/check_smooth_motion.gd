@@ -89,9 +89,9 @@ func _run() -> void:
 	scene._set_camera_follow(true)
 	var saved: Dictionary = scene._world_snapshot()
 	var save_path := output.path_join("buffered-roundtrip.bin")
-	assert(ForestWorldState.write(save_path, saved) == OK)
-	assert(ForestWorldState.read(save_path) == saved)
-	assert(scene._restore_world(ForestWorldState.read(save_path)))
+	assert(ForestSnapshotFile.write(save_path, saved) == OK)
+	assert(ForestSnapshotFile.read(save_path) == saved)
+	assert(scene._restore_world(ForestSnapshotFile.read(save_path)))
 	assert(scene._world_snapshot() == saved)
 	var corrupt: Dictionary = saved.duplicate(true)
 	corrupt.scene.presentation.frames[0].bodies[0].points[0].x = NAN

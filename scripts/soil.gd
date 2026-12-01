@@ -54,7 +54,8 @@ func _init(water: ForestWatershed) -> void:
 					* (.03 + .97 * site.x)
 				)
 			)
-	assert(native.initialize_pattern(organic, minerals, surface))
+	ok = native.initialize_pattern(organic, minerals, surface)
+	assert(ok, "Could not seed spatial soil stocks")
 
 
 func step(dt: float, water: ForestWatershed, forcing: Dictionary = {}) -> void:

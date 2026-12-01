@@ -175,7 +175,7 @@ func command(tool: String, point: Vector3, species_id := "birch") -> String:
 			b.end = center + tangent
 			b.crest = water.bed[cell] + .35
 			water.set_barrier(b, true)
-			barriers.append({"id": b.barrier_id, "start": b.start, "end": b.end, "crest": b.crest})
+			barriers.append(b.to_record())
 			actions += 1
 			revision += 1
 			return "Небольшая преграда задержит сток."
@@ -190,7 +190,7 @@ func command(tool: String, point: Vector3, species_id := "birch") -> String:
 					)
 					<= water.cell_size * 1.5
 				):
-					var obstacle := obstacle_from(b)
+					var obstacle := ForestBarrier.from_record(b)
 					water.set_barrier(obstacle, false)
 					barriers.remove_at(i)
 					actions += 1
@@ -198,15 +198,6 @@ func command(tool: String, point: Vector3, species_id := "birch") -> String:
 					return "Преграда убрана."
 			return "Рядом нет преграды."
 	return ""
-
-
-static func obstacle_from(record: Dictionary) -> ForestBarrier:
-	var b := ForestBarrier.new()
-	b.barrier_id = record.id
-	b.start = record.start
-	b.end = record.end
-	b.crest = record.crest
-	return b
 
 
 func update_structure() -> void:
@@ -235,7 +226,8 @@ func update_structure() -> void:
 	for k in roots.size():
 		roots[k] = 1.0 - exp(-roots[k])
 		factors[k] = clampf(.35 + 1.2 * roots[k] + .4 * minf(1, carbon[k] / 2), .1, 4)
-	assert(water.native.set_structure(factors))
+	var submitted: bool = water.native.set_structure(factors)
+	assert(submitted, "Invalid infiltration structure")
 
 
 func step(dt: float, cover: PackedFloat64Array) -> void:
@@ -258,7 +250,9 @@ func step(dt: float, cover: PackedFloat64Array) -> void:
 	assert(not result.is_empty())
 	if result.moved_kg <= 1e-10:
 		return
-	assert(soil.native.transport(result.from, result.to, result.fraction))
+	if not soil.native.transport(result.from, result.to, result.fraction):
+		push_error("Soil rejected sediment transport")
+		return
 	loose = result.loose
 	moved_kg += result.moved_kg
 	var offset := PackedFloat64Array()
@@ -268,7 +262,8 @@ func step(dt: float, cover: PackedFloat64Array) -> void:
 		offset[k] = (loose[k] - INITIAL_LOOSE) / BULK_DENSITY
 		bed[k] += offset[k]
 	plants.land.surface_delta = offset
-	assert(water.native.set_bed(bed))
+	var submitted: bool = water.native.set_bed(bed)
+	assert(submitted, "Invalid sediment-adjusted bed")
 	water.bed = bed
 	water.settle_beaver_wood()
 	water._rebuild_crests()
@@ -342,18 +337,11 @@ func valid(state: Dictionary) -> bool:
 		return false
 	var ids := {}
 	for b in state.barriers:
-		if not b is Dictionary or not b.get("id") is StringName or ids.has(b.id):
+		if not ForestBarrier.valid_record(b) or not b.id is StringName or ids.has(b.id):
+			return false
+		if b.start.distance_to(b.end) < .01:
 			return false
 		ids[b.id] = true
-		for field in ["start", "end"]:
-			if not b.get(field) is Vector2 or not b[field].is_finite():
-				return false
-		if (
-			not b.get("crest") is float
-			or not is_finite(b.crest)
-			or b.start.distance_to(b.end) < .01
-		):
-			return false
 	return true
 
 

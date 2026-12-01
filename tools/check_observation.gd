@@ -163,9 +163,9 @@ func _check_registry() -> bool:
 	if not ForestWorldState.restore(models, config, saved) or first.value != 3 or second.value != 4:
 		return false
 	var path := "res://artifacts/observation-registry-fixture.bin"
-	if ForestWorldState.write(path, saved) != OK:
+	if ForestSnapshotFile.write(path, saved) != OK:
 		return false
-	return ForestWorldState.read(path) == saved
+	return ForestSnapshotFile.read(path) == saved
 
 
 func _check_displayed_state() -> bool:

@@ -35,7 +35,8 @@ func _init(configuration: ForestSettings) -> void:
 		digest.start(HashingContext.HASH_SHA256)
 		digest.update(bytes)
 		source_hash = digest.finish().hex_encode()
-	assert(native.configure(tile.get_width(), span_m, values))
+	var configured := native.configure(tile.get_width(), span_m, values)
+	assert(configured, "Could not initialize the native cloud field")
 
 
 func configuration() -> Array:

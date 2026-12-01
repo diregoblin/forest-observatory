@@ -3,7 +3,6 @@ extends RefCounted
 
 ## Versioned whole-world snapshots. Model registries share one transactional path.
 const VERSION := 1
-const MAX_FILE_BYTES := 128 * 1024 * 1024
 
 
 static func capture(models: Dictionary, configuration: Dictionary, scene: Dictionary) -> Dictionary:
@@ -36,27 +35,3 @@ static func restore(models: Dictionary, configuration: Dictionary, state: Dictio
 				assert(restored, "Internal rollback of a valid snapshot must succeed")
 			return false
 	return true
-
-
-static func write(path: String, state: Dictionary) -> Error:
-	var absolute := ProjectSettings.globalize_path(path)
-	var staged := absolute + ".tmp"
-	var file := FileAccess.open(staged, FileAccess.WRITE)
-	if file == null:
-		return FileAccess.get_open_error()
-	file.store_var(state, false)
-	file.flush()
-	var error := file.get_error()
-	file.close()
-	if error != OK:
-		return error
-	# Same-filesystem rename leaves the old file intact if writing failed.
-	return DirAccess.rename_absolute(staged, absolute)
-
-
-static func read(path: String) -> Dictionary:
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null or file.get_length() > MAX_FILE_BYTES:
-		return {}
-	var state: Variant = file.get_var(false)  # Never instantiate objects from a save.
-	return state if state is Dictionary else {}

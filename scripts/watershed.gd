@@ -445,7 +445,8 @@ func _rebuild_crests() -> void:
 	var fields := crests_for(bed, resolution, cell_size, barriers)
 	crest_x = fields.east
 	crest_z = fields.south
-	assert(native.set_crests(crest_x, crest_z))
+	var submitted: bool = native.set_crests(crest_x, crest_z)
+	assert(submitted, "Invalid hydraulic crest fields")
 
 
 func step(
@@ -490,18 +491,9 @@ func sync_fields() -> void:
 func save_state(path: String) -> Error:
 	var interventions: Array[Dictionary] = []
 	for barrier in barriers:
-		interventions.append(
-			{
-				"id": barrier.barrier_id,
-				"start": barrier.start,
-				"end": barrier.end,
-				"crest": barrier.crest
-			}
-		)
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		return FileAccess.get_open_error()
-	file.store_var(
+		interventions.append(barrier.to_record())
+	return ForestSnapshotFile.write(
+		path,
 		{
 			"version": 1,
 			"native": native.snapshot(),
@@ -512,18 +504,12 @@ func save_state(path: String) -> Error:
 			"extent_m": config.extent
 		}
 	)
-	file.flush()
-	return file.get_error()
 
 
 func load_state(path: String) -> bool:
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return false
-	var state: Variant = file.get_var()
+	var state := ForestSnapshotFile.read(path)
 	if (
-		not state is Dictionary
-		or state.get("version") != 1
+		state.get("version") != 1
 		or state.get("land_seed") != config.seed
 		or state.get("extent_m") != config.extent
 		or not valid_speaker(state.get("speaker_face", NO_SPEAKER))
@@ -531,7 +517,9 @@ func load_state(path: String) -> bool:
 		or not state.get("raining") is bool
 	):
 		return false
-	var saved: Dictionary = state.get("native", {})
+	if not state.get("native") is Dictionary:
+		return false
+	var saved: Dictionary = state.native
 	var current: Dictionary = native.snapshot()
 	if (
 		saved.get("n") != resolution
@@ -545,23 +533,9 @@ func load_state(path: String) -> bool:
 	var restored_barriers: Array[ForestBarrier] = []
 	var counts := {}
 	for entry in state.barriers:
-		if (
-			not entry is Dictionary
-			or not entry.get("start") is Vector2
-			or not entry.get("end") is Vector2
-			or not entry.get("crest") is float
-			or not (entry.get("id") is String or entry.get("id") is StringName)
-			or not entry.start.is_finite()
-			or not entry.end.is_finite()
-			or not is_finite(entry.crest)
-			or entry.start == entry.end
-		):
+		if not ForestBarrier.valid_record(entry):
 			return false
-		var barrier := ForestBarrier.new()
-		barrier.barrier_id = entry.id
-		barrier.start = entry.start
-		barrier.end = entry.end
-		barrier.crest = entry.crest
+		var barrier := ForestBarrier.from_record(entry)
 		if String(barrier.barrier_id).begins_with(BEAVER_PREFIX):
 			var parts := String(barrier.barrier_id).split(":")
 			if parts.size() != 4 or not parts[1].is_valid_int() or not parts[2].is_valid_int():
