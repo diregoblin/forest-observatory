@@ -1,0 +1,1418 @@
+# Forest Observatory — English
+# Russian source strings are kept as keys. Keep units and formatting tokens in sync.
+msgid ""
+msgstr ""
+"Project-Id-Version: Forest Observatory\n"
+"PO-Revision-Date: 2026-12-18 21:00+0300\n"
+"Last-Translator: Mira\n"
+"Language-Team: English\n"
+"MIME-Version: 1.0\n"
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Многолетнее животное"
+msgstr "Multi-year life cycle"
+
+msgid "лёжка"
+msgstr "resting site"
+
+msgid "Полуводный растительноядный грызун с широким плоским хвостом. В этой модели семейная группа ищет локально шумящие участки потока и укладывает конечный начальный запас ветвей. Рубка деревьев, рост хатки и пополнение запаса не моделируются."
+msgstr "A semiaquatic herbivorous rodent with a broad, flat tail. In this model the family seeks out noisy stretches of water and lays a finite initial supply of branches. Tree felling, lodge growth and replenishment are not simulated."
+
+msgid "Гроза подлеска"
+msgstr "Terror of the Understorey"
+
+msgid "Основательно познакомился с местной растительностью."
+msgstr "Has become intimately acquainted with the local vegetation."
+
+msgid "Ушёл за хлебом"
+msgstr "Just Popping Out"
+
+msgid "Намотал немало лесных дорог."
+msgstr "Has covered an impressive distance on forest paths."
+
+msgid "Мастер тихого часа"
+msgstr "Champion Napper"
+
+msgid "Знает толк в долгом отдыхе и уютных укрытиях."
+msgstr "Knows the value of a long rest and a cosy shelter."
+
+msgid "Местная легенда"
+msgstr "Local Legend"
+
+msgid "150 биологических суток в наблюдаемом лесу."
+msgstr "150 biological days in this forest."
+
+#, c-format
+msgid "Родители #%d и #%d"
+msgstr "Parents #%d and #%d"
+
+msgid "Заданное начальное состояние"
+msgstr "Present at the start"
+
+#, c-format
+msgid "Поймана хищником #%d; запасы переданы, не продублированы"
+msgstr "Caught by predator #%d; reserves transferred without duplication"
+
+#, c-format
+msgid "Добыча #%d"
+msgstr "Prey #%d"
+
+#, c-format
+msgid "Родилось %d; масса передана из оплаченного запаса"
+msgstr "Young born: %d; mass transferred from reserves set aside for the litter"
+
+#, c-format
+msgid "Партнёр #%d; C/N/P выводка заранее отложены из тела матери"
+msgstr "Mate #%d; the mother has set aside C/N/P for the litter"
+
+msgid "Семья переселилась в построенную хатку"
+msgstr "The family moved into its new lodge"
+
+msgid "Выбрано сухое укрытие с растительным или древесным покровом"
+msgstr "Selected a dry shelter under vegetation or deadwood"
+
+#, c-format
+msgid "Повалено дерево #%d"
+msgstr "Felled tree #%d"
+
+msgid "Древесина доставлена в хатку"
+msgstr "Wood delivered to the lodge"
+
+msgid "Уложена связка в русле или у динамика"
+msgstr "Bundle placed in the stream or by the speaker"
+
+msgid "Останки остаются на месте; доступна падаль"
+msgstr "Remains left in place for scavengers"
+
+msgid "Биомасса передана почве ровно один раз"
+msgstr "Biomass returned to the soil once"
+
+msgid "отдыхает"
+msgstr "resting"
+
+msgid "спит"
+msgstr "sleeping"
+
+msgid "ест"
+msgstr "eating"
+
+msgid "роет почву и кормится"
+msgstr "rooting for food"
+
+msgid "несёт древесину на шум воды"
+msgstr "carrying wood towards the sound of water"
+
+msgid "тащит ветви к хатке"
+msgstr "hauling branches to the lodge"
+
+msgid "укладывает ветви в хатку"
+msgstr "adding branches to the lodge"
+
+msgid "идёт за древесиной"
+msgstr "seeking wood"
+
+msgid "грызёт дерево и отделяет ветви"
+msgstr "gnawing a tree and cutting branches"
+
+msgid "обгрызает кору и тонкие веточки с поваленной кроны"
+msgstr "stripping bark and twigs from the fallen crown"
+
+msgid "укладывает ветви"
+msgstr "laying branches"
+
+msgid "в укрытии"
+msgstr "sheltering"
+
+msgid "ищет местный корм"
+msgstr "foraging nearby"
+
+msgid "идёт в укрытие"
+msgstr "heading for shelter"
+
+msgid "обходит окрестности"
+msgstr "exploring"
+
+msgid "осматривается и прислушивается"
+msgstr "looking and listening"
+
+msgid "проход затоплен или слишком крут"
+msgstr "path flooded or too steep"
+
+msgid "убегает от хищника"
+msgstr "fleeing a predator"
+
+msgid "преследует добычу"
+msgstr "chasing prey"
+
+msgid "ищет добычу"
+msgstr "searching for prey"
+
+msgid "погибла"
+msgstr "dead"
+
+msgid "погиб"
+msgstr "dead"
+
+msgid "семейная хатка"
+msgstr "family lodge"
+
+#, c-format
+msgid "Сценарно %.2f м / биологические сутки, не скорость бега"
+msgstr "Scenario distance: %.2f m per biological day, not running speed"
+
+msgid "плывёт · "
+msgstr "swimming · "
+
+msgid "самка"
+msgstr "female"
+
+msgid "самец"
+msgstr "male"
+
+msgid "детёныш"
+msgstr "juvenile"
+
+msgid "взрослая особь"
+msgstr "adult"
+
+msgid "Начальный возраст задан сценарием; далее возрастает по общим биологическим часам"
+msgstr "Initial age set by the scenario; advances with the biological clock"
+
+msgid "Родилась в наблюдаемом мире; возраст отсчитывается от рождения"
+msgstr "Born in this world; age measured from birth"
+
+msgid "Действие"
+msgstr "Activity"
+
+msgid "Укрытие"
+msgstr "Shelter"
+
+#, c-format
+msgid "%s · покров %.0f %%"
+msgstr "%s · %.0f %% cover"
+
+msgid "Энергия"
+msgstr "Energy"
+
+#, c-format
+msgid "%.0f кДж"
+msgstr "%.0f kJ"
+
+msgid "Суточный ритм"
+msgstr "Daily cycle"
+
+msgid "Сон по солнечным часам; голод и опасность будят"
+msgstr "Sleeps by the solar clock; hunger and danger interrupt sleep"
+
+msgid "Тревога"
+msgstr "Alarm"
+
+msgid "Помнит угрозу"
+msgstr "Remembers a threat"
+
+msgid "Нет замеченной угрозы"
+msgstr "No threat detected"
+
+msgid "Сигнал соседей"
+msgstr "Alarm calls"
+
+msgid "Насторожено"
+msgstr "On alert"
+
+msgid "Нет свежего крика"
+msgstr "No recent call"
+
+msgid "Корм"
+msgstr "Food"
+
+msgid "Местная добыча не замечена"
+msgstr "No prey detected nearby"
+
+#, c-format
+msgid "Растение #%d"
+msgstr "Plant #%d"
+
+msgid "Местный корм не выбран"
+msgstr "No local food selected"
+
+msgid "Шкала движения"
+msgstr "Movement scale"
+
+msgid "Порои"
+msgstr "Rooting"
+
+#, c-format
+msgid "Нарушение покрова в местной ячейке: %.1f %%"
+msgstr "Ground cover disturbed in this cell: %.1f %%"
+
+msgid "Не роющий вид"
+msgstr "Does not root"
+
+msgid "Возраст"
+msgstr "Age"
+
+msgid "Начальный возраст задан сценарием"
+msgstr "Initial age set by the scenario"
+
+msgid "Родилась в симуляции"
+msgstr "Born in the simulation"
+
+msgid "Пол"
+msgstr "Sex"
+
+msgid "Родители"
+msgstr "Parents"
+
+msgid "Заданная исходная особь"
+msgstr "Founder"
+
+#, c-format
+msgid "#%d и #%d"
+msgstr "#%d and #%d"
+
+msgid "Выводок"
+msgstr "Litter"
+
+#, c-format
+msgid "До рождения %.1f биодня"
+msgstr "Due in %.1f biological days"
+
+msgid "Нет ожидаемого выводка"
+msgstr "No litter expected"
+
+msgid "Удачные охоты"
+msgstr "Successful hunts"
+
+msgid "Кормовые места"
+msgstr "Feeding sites"
+
+#, c-format
+msgid "%d / 4 помнятся; истощённые временно пропускаются"
+msgstr "%d / 4 remembered; depleted sites temporarily skipped"
+
+msgid "Останки"
+msgstr "Remains"
+
+#, c-format
+msgid "%.4f кг C осталось на месте"
+msgstr "%.4f kg C left on site"
+
+msgid "Дом"
+msgstr "Home"
+
+#, c-format
+msgid "%s · %.1f м от дома · смен %d"
+msgstr "%s · %.1f m from home · moves: %d"
+
+msgid "Знакомый корм"
+msgstr "Known food"
+
+msgid "Ещё не найден"
+msgstr "None found yet"
+
+msgid "Память опасности"
+msgstr "Threat memory"
+
+msgid "Избегает места встречи"
+msgstr "Avoids the encounter site"
+
+msgid "Нет свежей опасности"
+msgstr "No recent danger"
+
+msgid "Ресурсно-ограниченное"
+msgstr "Resource-limited"
+
+msgid "Отключено для этого вида"
+msgstr "Disabled for this species"
+
+msgid "Постройки семьи"
+msgstr "Family structures"
+
+#, c-format
+msgid "Хатка: %d/%d связок · плотины: %d"
+msgstr "Lodge: %d/%d bundles · dams: %d"
+
+msgid "Лесозаготовка"
+msgstr "Logging"
+
+#, c-format
+msgid "%d деревьев повалено · %s"
+msgstr "Trees felled: %d · %s"
+
+#, c-format
+msgid "несёт связку (%.1f кг C)"
+msgstr "carrying a bundle (%.1f kg C)"
+
+msgid "без груза"
+msgstr "empty-handed"
+
+msgid "Зима"
+msgstr "Winter"
+
+msgid "Весна"
+msgstr "Spring"
+
+msgid "Лето"
+msgstr "Summer"
+
+msgid "Осень"
+msgstr "Autumn"
+
+msgid "♫ Динамик"
+msgstr "♫ Speaker"
+
+#, c-format
+msgid "Вид · %s · F8"
+msgstr "Style · %s · F8"
+
+#, c-format
+msgid "Промер · x %.0f, z %.0f м · глубина %.0f см"
+msgstr "Survey · x %.0f, z %.0f m · depth %.0f cm"
+
+msgid "Живых животных этой группы сейчас нет"
+msgstr "No living animals in this group"
+
+#, c-format
+msgid "Семейная хатка · %d/%d связок"
+msgstr "Family lodge · %d/%d bundles"
+
+msgid "Здесь слишком глубоко для прогулки. Перейди на берег."
+msgstr "Too deep to walk here. Move to the bank."
+
+msgid "Осадки включены до следующего погодного фронта."
+msgstr "Precipitation on until the next weather front."
+
+msgid "Осадки выключены до следующего погодного фронта. Ручей продолжает стекать."
+msgstr "Precipitation off until the next front. The stream will keep draining."
+
+msgid "Динамик убран. Остался только шум воды."
+msgstr "Speaker removed. Only the sound of flowing water remains."
+
+msgid "Наведи курсор на землю в долине."
+msgstr "Point at the ground in the valley."
+
+msgid "Динамик можно поставить только в пределах долины."
+msgstr "Place the speaker within the valley."
+
+#, c-format
+msgid "Динамик · x %.0f, z %.0f м · слышен бобрам в радиусе 18 м. L — убрать."
+msgstr "Speaker · x %.0f, z %.0f m · beavers can hear it within 18 m. L to remove."
+
+msgid "В русле появилась преграда. Наблюдаем верхний бьеф."
+msgstr "Barrier in place. Watch the upstream water level."
+
+msgid "Преграда убрана. Удержанная вода может уйти вниз."
+msgstr "Barrier removed. Stored water can drain downstream."
+
+msgid "Просмотр сезона на паузе. T — следующий; после осени вернётся текущая дата."
+msgstr "Season preview paused. T advances; after autumn the current date returns."
+
+msgid "Текущая дата возвращена. Запасы и возраст деревьев не менялись."
+msgstr "Back to the current date. Tree ages and reserves are unchanged."
+
+#, c-format
+msgid "\nРодилось: %d"
+msgstr "\nBirths: %d"
+
+msgid "Выбери живое животное мышью или через меню «Камера»"
+msgstr "Select a living animal with the mouse or the Camera menu"
+
+msgid "Мир сохранён: растения, почва, грибы и животные."
+msgstr "World saved, including plants, soil, fungi and animals."
+
+#, c-format
+msgid "Не удалось сохранить мир: %s"
+msgstr "Could not save the world: %s"
+
+msgid "Мир восстановлен. Продолжаем с того же состояния."
+msgstr "World restored. Continuing where you left off."
+
+msgid "Сохранение не найдено или несовместимо. Текущий мир не изменён."
+msgstr "Save missing or incompatible. The current world is unchanged."
+
+#, c-format
+msgid "Лимит кадров · %d FPS"
+msgstr "Frame limit · %d FPS"
+
+msgid "Сохранить и в главное меню"
+msgstr "Save and return to main menu"
+
+msgid "ВОССТАНОВЛЕНИЕ"
+msgstr "RESTORATION"
+
+msgid "Выбери работу внизу и нажми на землю рядом с собой.\nПосадки и преграды доступны во время прогулки.\n«До следующего сезона» просчитывает изменения мира.\nТаймлапс можно остановить в любой момент."
+msgstr "Choose a tool below and click on nearby ground.\nWalk to plant or build barriers.\n“Next season” advances the whole world.\nYou can stop the time lapse at any time."
+
+msgid "Не удалось сохранить мир. Ты остаёшься в долине."
+msgstr "Could not save the world. You are still in the valley."
+
+msgid "Для работы на земле перейди к прогулке через меню «Камера»."
+msgstr "Switch to Walk in the Camera menu to work on the ground."
+
+msgid "Выбери землю поближе."
+msgstr "Choose a spot closer to you."
+
+msgid "Можно вернуться к работе и осмотреть изменения."
+msgstr "You can return to work and inspect the changes."
+
+msgid "Исток питает ручей. Долина просыпается."
+msgstr "The spring feeds the stream. The valley is waking up."
+
+msgid "Меню"
+msgstr "Menu"
+
+msgid "Пауза"
+msgstr "Pause"
+
+msgid "Пауза / продолжить · Пробел"
+msgstr "Pause / resume · Space"
+
+#, c-format
+msgid "Общий темп воды, суток и года ×%d"
+msgstr "Water, day and year speed ×%d"
+
+msgid "Камера ▾"
+msgstr "Camera ▾"
+
+msgid "Полёт"
+msgstr "Fly"
+
+msgid "Прогулка"
+msgstr "Walk"
+
+msgid "Точки наблюдения"
+msgstr "Viewpoints"
+
+msgid "Над кронами"
+msgstr "Above the canopy"
+
+msgid "У ручья"
+msgstr "By the stream"
+
+msgid "У преграды"
+msgstr "At the barrier"
+
+msgid "Грибная поляна"
+msgstr "Mushroom glade"
+
+msgid "Бобровая хатка"
+msgstr "Beaver lodge"
+
+msgid "Тихий ключ"
+msgstr "Quiet spring"
+
+msgid "В лес"
+msgstr "Back to the forest"
+
+msgid "Вид"
+msgstr "Display"
+
+msgid "ОТРИСОВКА"
+msgstr "RENDERING"
+
+msgid "Вид · Пиксельный · F8"
+msgstr "Style · Pixel · F8"
+
+msgid "Лимит кадров · 60 FPS"
+msgstr "Frame limit · 60 FPS"
+
+msgid "Лимит 30 / 60 кадров в секунду. 30 FPS могут снизить нагрузку на видеокарту."
+msgstr "Cap frame rate at 30 or 60 FPS. 30 FPS can reduce GPU load."
+
+msgid "\nПри нехватке производительности фактический темп мира может быть ниже выбранного."
+msgstr "\nThe world may run more slowly than requested under heavy load."
+
+msgid "Микрорельеф берегов"
+msgstr "Bank relief"
+
+msgid "Мелкие неровности сухого песка вблизи. Добавляет геометрию и нагрузку на GPU."
+msgstr "Small ridges in dry sand up close. Adds geometry and GPU load."
+
+msgid "Освещение травы от земли"
+msgstr "Ground lighting for grass"
+
+msgid "Согласовать свет и тени пучков с поверхностью под ними."
+msgstr "Match light and shade on tufts to the ground beneath them."
+
+msgid "Тени облаков"
+msgstr "Cloud shadows"
+
+msgid "Движущиеся тени низких облаков на всём лесу. Добавляет нагрузку на GPU."
+msgstr "Moving shadows cast by low clouds across the forest. Increases GPU load."
+
+msgid "Качество теней"
+msgstr "Shadow quality"
+
+msgid "Низкое"
+msgstr "Low"
+
+msgid "Среднее"
+msgstr "Medium"
+
+msgid "Высокое"
+msgstr "High"
+
+msgid "Максимальное"
+msgstr "Ultra"
+
+msgid "Качество мягких солнечных теней от облаков и деревьев. Выше — меньше зернистость, больше нагрузка на видеокарту."
+msgstr "Soft shadows from trees and clouds. Higher quality reduces grain but increases GPU load."
+
+msgid "Объёмный свет"
+msgstr "Volumetric light"
+
+msgid "Солнечные лучи и объёмная дымка. Эффект заметнее среди деревьев навстречу солнцу; добавляет нагрузку на GPU."
+msgstr "Sunbeams and haze, most visible through trees facing the sun. Increases GPU load."
+
+msgid "F — скрыть или вернуть весь интерфейс"
+msgstr "F to hide or show the entire interface"
+
+msgid "Мир"
+msgstr "World"
+
+msgid "ЭКСПЕРИМЕНТЫ"
+msgstr "EXPERIMENTS"
+
+msgid "Дождь · ВЫКЛ"
+msgstr "Rain · OFF"
+
+msgid "Изменить осадки до следующего погодного фронта."
+msgstr "Override precipitation until the next weather front."
+
+msgid " Затем вернётся динамическая погода."
+msgstr " The weather then resumes its natural course."
+
+msgid "Преграда · НЕТ"
+msgstr "Barrier · OFF"
+
+msgid "Сезоны · T"
+msgstr "Seasons · T"
+
+msgid "СОСТОЯНИЕ МИРА"
+msgstr "WORLD STATE"
+
+msgid "Сохранить · F5"
+msgstr "Save · F5"
+
+msgid "Загрузить · F9"
+msgstr "Load · F9"
+
+msgid "Наблюдения"
+msgstr "Observations"
+
+msgid "Мицелий · G"
+msgstr "Mycelium · G"
+
+msgid "Вода и почва · V"
+msgstr "Water and soil · V"
+
+#, c-format
+msgid "ЛЕСНОЙ ВОДОСБОР · %d × %d м"
+msgstr "FOREST CATCHMENT · %d × %d m"
+
+msgid "ПОЛЕВЫЕ ЗАМЕТКИ"
+msgstr "FIELD NOTES"
+
+msgid "Управление"
+msgstr "Controls"
+
+msgid "КАМЕРА"
+msgstr "CAMERA"
+
+msgid "WASD — движение · ПКМ — повернуть взгляд\n"
+msgstr "WASD to move · Hold right mouse button to look around\n"
+
+msgid "Q / E — высота в полёте · Shift — быстрее\n"
+msgstr "Q / E to change altitude in flight · Shift to speed up\n"
+
+msgid "P — прогулка / полёт · 1–9 — точки наблюдения"
+msgstr "P to walk or fly · 1–9 for viewpoints"
+
+msgid "ЛКМ — карточка растения, гриба или животного\nC — следовать за выбранным животным"
+msgstr "Left-click to inspect a plant, fungus or animal\nC to follow the selected animal"
+
+msgid "Пробел — пауза · R — дождь · B — преграда"
+msgstr "Space to pause · R for rain · B for the barrier"
+
+msgid "\nL — поставить под курсором / убрать динамик для бобров"
+msgstr "\nL to place a beaver speaker at the cursor or remove it"
+
+msgid "\nT — просмотр сезонов · G — мицелий · V — вода и почва"
+msgstr "\nT to preview seasons · G for mycelium · V for water and soil"
+
+msgid "\nF5 — сохранить · F9 — загрузить"
+msgstr "\nF5 to save · F9 to load"
+
+msgid "\nF — интерфейс · Esc — опции / вернуться в лес"
+msgstr "\nF for the interface · Esc for options or back to the forest"
+
+#, c-format
+msgid "Вода  %02d:%02d:%02d\nПоверхность  %d м³\nВ почве  %d м³ · под ней %d м³"
+msgstr "Water  %02d:%02d:%02d\nSurface  %d m³\nSoil  %d m³ · groundwater %d m³"
+
+#, c-format
+msgid "\nТемп мира ×%.0f · факт ×%.1f"
+msgstr "\nWorld speed ×%.0f · actual ×%.1f"
+
+#, c-format
+msgid "Дождь  %.0f мм/ч"
+msgstr "Rain  %.0f mm/h"
+
+msgid "Переменная облачность"
+msgstr "Partly cloudy"
+
+#, c-format
+msgid "%d деревьев · рост травы %d"
+msgstr "Trees: %d · grass growth step %d"
+
+#, c-format
+msgid "%d живых растений · %d видов"
+msgstr "Living plants: %d · species: %d"
+
+msgid " · ПРОСМОТР"
+msgstr " · PREVIEW"
+
+#, c-format
+msgid "Год %d · %s · %s\n%s · %.0f °C · свет %.1f ч\nСутки %s · год %s%s"
+msgstr "Year %d · %s · %s\n%s · %.0f °C · daylight %.1f h\nDay %s · year %s%s"
+
+msgid "Длительности при выбранном темпе; при нагрузке весь мир замедляется вместе."
+msgstr "Durations at the selected speed. Under load the whole world slows down together."
+
+#, c-format
+msgid "\nМножитель суток ×%.0f, биологического времени ×%.0f к водным секундам."
+msgstr "\nRelative to water time: solar clock ×%.0f, biological clock ×%.0f."
+
+#, c-format
+msgid "\nВлажность воздуха возле наблюдателя: %.0f%%."
+msgstr "\nRelative humidity at the observer: %.0f%%."
+
+#, c-format
+msgid "\n%s · ветер %.1f м/с"
+msgstr "\n%s · wind %.1f m/s"
+
+msgid "Просмотр сезона"
+msgstr "Season preview"
+
+msgid "К расчёту · T"
+msgstr "Resume simulation · T"
+
+msgid "Дождь · ВКЛ"
+msgstr "Rain · ON"
+
+msgid "Преграда · ЕСТЬ"
+msgstr "Barrier · ON"
+
+#, c-format
+msgid "%.1f мин"
+msgstr "%.1f min"
+
+#, c-format
+msgid "%.1f с"
+msgstr "%.1f s"
+
+#, c-format
+msgid "%d грибов · %d групп\nМицелий: %d участка почвы"
+msgstr "Mushrooms: %d · clusters: %d\nMycelium: %d soil plots"
+
+msgid "\nФронт достиг границы участка"
+msgstr "\nThe front has reached the plot boundary"
+
+msgid "Продолжить"
+msgstr "Continue"
+
+msgid "Плодовые тела показывают запас общей ячейки мицелия. Картинка может представлять одиночный гриб или группу, не отдельный организм с собственной массой."
+msgstr "Fruiting bodies represent the stock of a shared mycelium cell. A single mushroom or a cluster can depict the same reserve; the visible caps have no separate mass."
+
+#, c-format
+msgid "Плодовые тела · ячейка %d"
+msgstr "Fruiting bodies · cell %d"
+
+msgid "Питание"
+msgstr "Nutrition"
+
+msgid "Сапротроф"
+msgstr "Saprotroph"
+
+msgid "Эктомикориза"
+msgstr "Ectomycorrhiza"
+
+msgid "Мицелий"
+msgstr "Mycelium"
+
+#, c-format
+msgid "%.3f г C в ячейке"
+msgstr "%.3f g C in this cell"
+
+msgid "Плодовые тела"
+msgstr "Fruiting bodies"
+
+msgid "Область"
+msgstr "Plot"
+
+#, c-format
+msgid "%d · ячейка %.2f м"
+msgstr "%d · cell width %.2f m"
+
+msgid "Учёт"
+msgstr "Accounting"
+
+msgid "Последний снимок полей; общие запасы модели, не масса нарисованной шляпки"
+msgstr "Latest field snapshot; reserves belong to the model, not to the visible cap"
+
+#, c-format
+msgid "УЧАСТОК %d · G закрыть\n%s\n%.0f м · шаг %.2f м · кг C/м²\n↑ мицелий · ↓ доступный C"
+msgstr "PLOT %d · G to close\n%s\n%.0f m · spacing %.2f m · kg C/m²\n↑ mycelium · ↓ available C"
+
+msgid "Опёнок луговой"
+msgstr "Fairy ring mushroom"
+
+msgid "Закрыть карточку"
+msgstr "Close card"
+
+msgid "Следить"
+msgstr "Follow"
+
+msgid "Сохраняет ракурс относительно животного. Движение камеры отменяет слежение."
+msgstr "Keep the camera at the same angle relative to the animal. Move to stop following."
+
+msgid "Условия и состояние"
+msgstr "Conditions and status"
+
+msgid "Наблюдение"
+msgstr "Observation"
+
+#, c-format
+msgid "%.1f года"
+msgstr "%.1f yr"
+
+#, c-format
+msgid "%.0f дней"
+msgstr "%.0f d"
+
+msgid "Сведения об особи"
+msgstr "Individual details"
+
+msgid "\nНачальный возраст задан сценарием"
+msgstr "\nInitial age set by the scenario"
+
+msgid " · погибло"
+msgstr " · dead"
+
+#, c-format
+msgid "Справка: %s"
+msgstr "Reference: %s"
+
+msgid "Исходный"
+msgstr "Original"
+
+msgid "Живописный"
+msgstr "Painterly"
+
+msgid "Пиксельный"
+msgstr "Pixel"
+
+msgid "Выбери участок внутри долины."
+msgstr "Choose a site within the valley."
+
+msgid "Эти саженцы закончились."
+msgstr "No more seedlings of this species."
+
+msgid "На этом участке уже слишком много растений."
+msgstr "There are too many plants here already."
+
+msgid "Для этого растения здесь слишком глубоко."
+msgstr "The water is too deep for this plant."
+
+msgid "Слишком близко к другому растению."
+msgstr "Too close to another plant."
+
+#, c-format
+msgid "%s · посажено"
+msgstr "%s · planted"
+
+msgid "Органика закончилась. Можно собрать её на другом участке."
+msgstr "Out of organic matter. Collect litter elsewhere."
+
+msgid "Почва укрыта органикой."
+msgstr "Organic matter now covers the soil."
+
+msgid "Здесь почти нет свежего опада."
+msgstr "Almost no fresh litter here."
+
+msgid "Собрано немного опада."
+msgstr "Collected some litter."
+
+msgid "Все преграды установлены. Можно убрать одну из прежних."
+msgstr "All barriers are in use. Remove one to use it elsewhere."
+
+msgid "Небольшая преграда задержит сток."
+msgstr "A small barrier will slow the runoff."
+
+msgid "Преграда убрана."
+msgstr "Barrier removed."
+
+msgid "Рядом нет преграды."
+msgstr "No barrier nearby."
+
+msgid "Наблюдать"
+msgstr "Observe"
+
+msgid "Посадить"
+msgstr "Plant"
+
+msgid "Укрыть органикой"
+msgstr "Mulch"
+
+msgid "Собрать опад"
+msgstr "Gather litter"
+
+msgid "Поставить преграду"
+msgstr "Place barrier"
+
+msgid "Убрать преграду"
+msgstr "Remove barrier"
+
+msgid "Выбери работу и нажми на землю рядом с собой. ПКМ — осмотреться."
+msgstr "Choose a tool and click on nearby ground. Hold the right mouse button to look around."
+
+msgid "До следующего сезона"
+msgstr "Next season"
+
+msgid "Вернуться к прогулке"
+msgstr "Return to walk"
+
+#, c-format
+msgid "Смена сезона · %d%%"
+msgstr "Season change · %d%%"
+
+msgid "Лесная пойма"
+msgstr "Forest Floodplain"
+
+msgid "Запустение"
+msgstr "Barren Slopes"
+
+msgid "Тихая долина"
+msgstr "Quiet Valley"
+
+msgid "Вода · верхний слой"
+msgstr "Water · topsoil"
+
+msgid "Вода · корневой слой"
+msgstr "Water · root zone"
+
+msgid "Вода · грунтовый запас"
+msgstr "Water · groundwater"
+
+msgid "Органический C"
+msgstr "Organic C"
+
+msgid "Органический N"
+msgstr "Organic N"
+
+msgid "Органический P"
+msgstr "Organic P"
+
+msgid "Лабильный C"
+msgstr "Labile C"
+
+msgid "Лабильный N"
+msgstr "Labile N"
+
+msgid "Лабильный P"
+msgstr "Labile P"
+
+msgid "Минеральный N"
+msgstr "Mineral N"
+
+msgid "Минеральный P"
+msgstr "Mineral P"
+
+msgid "Свежий опад · C"
+msgstr "Fresh litter · C"
+
+msgid "Поверхностная вода"
+msgstr "Surface water"
+
+msgid "Выход грунтовой воды"
+msgstr "Groundwater discharge"
+
+msgid "мм/ч"
+msgstr "mm/h"
+
+msgid "Источники воды"
+msgstr "Water sources"
+
+msgid "л/с"
+msgstr "L/s"
+
+msgid "мм"
+msgstr "mm"
+
+msgid "СЛОИ ВОДЫ И ПОЧВЫ · V закрыть"
+msgstr "WATER AND SOIL · V to close"
+
+msgid "Скрыть лес и поверхностную воду"
+msgstr "Hide forest and surface water"
+
+msgid "Север ↑ · вся долина · наведи на карту"
+msgstr "North ↑ · entire valley · hover over the map"
+
+msgid "Вода: эквивалентный слой, не влажность.\n"
+msgstr "Water: equivalent depth, not moisture content.\n"
+
+msgid "C/N/P: запас элемента, не концентрация.\n"
+msgstr "C/N/P: element stocks, not concentrations.\n"
+
+msgid "Опад — часть органического C.\n"
+msgstr "Litter is part of organic C.\n"
+
+msgid "Источники: заданный приток извне.\n"
+msgstr "Sources: prescribed external inflow.\n"
+
+msgid "Выход грунтовой воды: расчётный поток.\n"
+msgstr "Groundwater discharge: simulated flux.\n"
+
+msgid "Цвет обрезан по шкале; числа — нет."
+msgstr "The scale clips colours, not numbers."
+
+msgid "г/м²"
+msgstr "g/m²"
+
+#, c-format
+msgid "В долине: %.3f–%.3f %s"
+msgstr "Valley range: %.3f–%.3f %s"
+
+#, c-format
+msgid "Сетка %.2f м%s\nВода t = %.1f с"
+msgstr "Grid spacing %.2f m%s\nWater t = %.1f s"
+
+#, c-format
+msgid " / %.2f м под грибами"
+msgstr " / %.2f m in fungal plots"
+
+msgid "Ячейка: наведи курсор на карту"
+msgstr "Cell: hover over the map"
+
+#, c-format
+msgid "x %.2f · z %.2f м: %.3f %s\nЯчейка %.2f × %.2f м"
+msgstr "x %.2f · z %.2f m: %.3f %s\nCell %.2f × %.2f m"
+
+msgid "Лесная\nобсерватория"
+msgstr "Forest\nObservatory"
+
+msgid "Новая игра"
+msgstr "New game"
+
+msgid "Выйти"
+msgstr "Quit"
+
+msgid "На открытых склонах почти не осталось леса. Задержи воду и помоги первым растениям прижиться."
+msgstr "Little forest remains on the open slopes. Slow the runoff and help the first plants take root."
+
+msgid "Пройдись от ключа в овраге до низинного болота. Посмотри, как меняется лес в разные сезоны."
+msgstr "Walk from a spring in the ravine to a lowland fen. Watch the forest change with the seasons."
+
+msgid "На низком берегу поселилась семья бобров. Проследи, куда пойдёт вода, когда они перегородят ручей."
+msgstr "A family of beavers has settled on the low bank. Follow the water as they dam the stream."
+
+msgid "Создаём долину…"
+msgstr "Creating the valley…"
+
+msgid "Лесная почва"
+msgstr "Forest soil"
+
+msgid "молодое"
+msgstr "young"
+
+msgid "взрослое"
+msgstr "mature"
+
+msgid "семенная стадия"
+msgstr "seed stage"
+
+msgid "сухое растение · семенной банк"
+msgstr "dried plant · seed bank"
+
+msgid "погибло"
+msgstr "dead"
+
+msgid "дерево"
+msgstr "tree"
+
+msgid "кустарник"
+msgstr "shrub"
+
+msgid "кустарничек"
+msgstr "dwarf shrub"
+
+msgid "трава"
+msgstr "herb"
+
+msgid "злак"
+msgstr "grass"
+
+msgid "однолетнее"
+msgstr "annual"
+
+msgid "двулетнее"
+msgstr "biennial"
+
+msgid "многолетнее"
+msgstr "perennial"
+
+msgid "Древесина"
+msgstr "Wood"
+
+#, c-format
+msgid "свалено бобрами · осталось %.2f кг C переносимых ветвей"
+msgstr "felled by beavers · %.2f kg C in portable branches left"
+
+#, c-format
+msgid "валежник · %.1f биолет"
+msgstr "fallen timber · %.1f biological years"
+
+msgid "на корню"
+msgstr "standing"
+
+msgid "Урожай"
+msgstr "Fruit"
+
+#, c-format
+msgid "%.4f кг C спелых плодов"
+msgstr "%.4f kg C in ripe fruit"
+
+msgid "нет мясистых плодов"
+msgstr "no fleshy fruit"
+
+msgid "Возобновление"
+msgstr "Regeneration"
+
+msgid "Споры; общий конечный банк диаспор"
+msgstr "Spores; shared finite propagule bank"
+
+msgid "Семена; конечный семенной банк"
+msgstr "Seeds; finite seed bank"
+
+msgid "Микориза"
+msgstr "Mycorrhiza"
+
+msgid "нет"
+msgstr "none"
+
+msgid "эктомикориза: обмен при дефиците N/P"
+msgstr "ectomycorrhizal: exchange under N/P limitation"
+
+msgid "арбускулярная: признак, обмен пока не рассчитан"
+msgstr "arbuscular: trait only, exchange not yet simulated"
+
+msgid "эрикоидная: признак, обмен пока не рассчитан"
+msgstr "ericoid: trait only, exchange not yet simulated"
+
+msgid "Запасы"
+msgstr "Stocks"
+
+#, c-format
+msgid "C %.3f кг · N %.4f кг · P %.5f кг"
+msgstr "C %.3f kg · N %.4f kg · P %.5f kg"
+
+msgid "Условия"
+msgstr "Conditions"
+
+#, c-format
+msgid "Свет %.0f%% · вода %.0f%% · питание %.0f%%"
+msgstr "Light %.0f%% · water %.0f%% · nutrients %.0f%%"
+
+msgid "с прорастания"
+msgstr "since germination"
+
+msgid "задан при инициализации"
+msgstr "set at initialisation"
+
+msgid "Снег"
+msgstr "Snow"
+
+msgid "Ливень"
+msgstr "Downpour"
+
+msgid "Дождь"
+msgstr "Rain"
+
+msgid "Облачно"
+msgstr "Cloudy"
+
+msgid "Ясно"
+msgstr "Clear"
+
+msgid "Шторм · "
+msgstr "Storm · "
+
+msgid "Полёвки"
+msgstr "Voles"
+
+msgid "Рыжая полёвка"
+msgstr "Bank vole"
+
+msgid "Мелкий лесной грызун с округлыми ушами, рыжей спиной и коротким хвостом. Здесь ест местные растения, прячется и служит мелкой добычей лисы. Всеядность, семенной рацион теперь связаны с устойчивым местным убежищем; детали подземных ходов не моделируются; размеры и обмен сценарные."
+msgstr "A small woodland rodent with rounded ears, a reddish back and a short tail. Here it eats local plants, takes cover and provides prey for foxes. Its varied diet, including seeds, is tied to a persistent shelter. The model omits burrow geometry and uses illustrative sizes and metabolic rates."
+
+msgid "нора"
+msgstr "burrow"
+
+msgid "Бобры"
+msgstr "Beavers"
+
+msgid "Речной бобр"
+msgstr "Eurasian beaver"
+
+msgid "Речной бобр заготавливает древесину на берегу. Семья строит общую хатку, а ветви для плотины несёт туда, где слышнее поток."
+msgstr "Beavers fell trees along the bank. The family builds a lodge together and carries branches for the dam towards the loudest running water."
+
+msgid "береговое убежище"
+msgstr "bank shelter"
+
+msgid "Кабаны"
+msgstr "Wild boar"
+
+msgid "Кабан"
+msgstr "Wild boar"
+
+msgid "Крупный лесной всеядный зверь: плотное тело, вытянутое рыло, клыки и щетина. Ест конечные плоды, растительный корм, насекомых и падаль; при наземной кормёжке оставляет зарастающие порои и повреждает низкий покров. Корни не имеют отдельного пищевого запаса; стада, грязевые ванны и анатомическая походка пока не моделируются. Обмен и скорости сценарные."
+msgstr "A stocky forest omnivore with a long snout, tusks and bristles. It consumes finite supplies of fruit, plants, insects and carrion. Rooting damages low vegetation and leaves patches that grow back. Roots have no separate food stock. Herds, wallowing and anatomical gait are not simulated. Metabolism and movement are illustrative."
+
+msgid "лежка в подлеске"
+msgstr "bed in the undergrowth"
+
+msgid "Лисы"
+msgstr "Foxes"
+
+msgid "Лисица обыкновенная"
+msgstr "Red fox"
+
+msgid "Рыжая лисица. Здесь охотится на местных зайцев и полёвок: замечает добычу поблизости, преследует и может потерять её в укрытии. Между ограниченными охотничьими выходами отдыхает. Обмен и охота сценарные, не полевые оценки."
+msgstr "Hunts nearby hares and voles. It spots prey at close range, gives chase and can lose its quarry in cover. It rests between short hunting bouts. Metabolism and hunting parameters are illustrative rather than field estimates."
+
+msgid "логово"
+msgstr "den"
+
+msgid "Зайцы"
+msgstr "Hares"
+
+msgid "Заяц-беляк"
+msgstr "Mountain hare"
+
+msgid "Лесной заяц: летом ест травянистые растения, зимой также ветки и кору. Светлая шерсть, длинные уши и мощные задние ноги."
+msgstr "A woodland hare with pale fur, long ears and strong hind legs. It eats herbs in summer, adding twigs and bark in winter."
+
+msgid "Дрозды"
+msgstr "Thrushes"
+
+msgid "Певчий дрозд"
+msgstr "Song thrush"
+
+msgid "Сценарный местный всеядный дрозд: ест конечные запасы насекомых и спелых плодов, переносит семена. Полёт, кормовые нормы и размножение не калиброваны."
+msgstr "An omnivorous songbird that feeds on finite supplies of insects and ripe fruit and disperses seeds. Flight, food intake and reproduction are not calibrated."
+
+msgid "ветвь для ночёвки"
+msgstr "roosting branch"
+
+msgid "Белый гриб"
+msgstr "Penny bun"
+
+msgid "Лисичка обыкновенная"
+msgstr "Golden chanterelle"
+
+msgid "Крушина ломкая"
+msgstr "Alder buckthorn"
+
+msgid "Кустарник сырых лесов и опушек; плоды не считаются кормом по умолчанию."
+msgstr "A shrub of damp woodland and forest edges. Its fruit is not a food source by default."
+
+msgid "Осина"
+msgstr "European aspen"
+
+msgid "Листопадное быстрорастущее дерево; светолюбивое, с дрожащими на ветру листьями."
+msgstr "A fast-growing deciduous tree that needs plenty of light. Its leaves tremble in the wind."
+
+msgid "Недотрога обыкновенная"
+msgstr "Touch-me-not balsam"
+
+msgid "Однолетнее травянистое растение влажных тенистых лесов; размножается семенами."
+msgstr "An annual herb of damp, shady woods. Reproduces by seed."
+
+msgid "Черника обыкновенная"
+msgstr "Bilberry"
+
+msgid "Низкий листопадный кустарничек; часто растёт клонами, отдельные побеги недолговечны."
+msgstr "A low deciduous shrub that often forms clones. Individual shoots are short-lived."
+
+msgid "Берёза повислая"
+msgstr "Silver birch"
+
+msgid "Листопадное светолюбивое дерево; быстрорастущее, с белой корой и повислыми ветвями."
+msgstr "A fast-growing, light-loving deciduous tree with white bark and drooping branches."
+
+msgid "Черёмуха обыкновенная"
+msgstr "Bird cherry"
+
+msgid "Невысокое дерево или крупный кустарник влажных лесов, с белыми кистями цветков."
+msgstr "A small tree or large shrub of damp woodland, with elongated clusters of white flowers."
+
+msgid "Ольха чёрная"
+msgstr "Black alder"
+
+msgid "Влаголюбивое дерево сырых лесов и берегов; фиксация азота пока не моделируется."
+msgstr "A tree of wet woods and stream banks. Nitrogen fixation is not yet simulated."
+
+msgid "Орляк обыкновенный"
+msgstr "Bracken"
+
+msgid "Папоротник светлых лесов и вырубок; споры представлены общим банком диаспор."
+msgstr "A fern of open woodland and clearings. The shared propagule bank represents its spores."
+
+msgid "Тростник обыкновенный"
+msgstr "Common reed"
+
+msgid "Высокий корневищный злак мелководий и низинных болот."
+msgstr "A tall rhizomatous grass of shallow water and fens."
+
+msgid "Жимолость лесная"
+msgstr "Fly honeysuckle"
+
+msgid "Теневыносливый кустарник смешанного леса; красные плоды не включены в корм зайца."
+msgstr "A shade-tolerant shrub of mixed woodland. Hares do not eat its red berries in this model."
+
+msgid "Ива пепельная"
+msgstr "Grey willow"
+
+msgid "Листопадный кустарник сырых местообитаний; быстро возобновляется вегетативно."
+msgstr "A deciduous shrub of wet ground that regrows rapidly from vegetative shoots."
+
+msgid "Калина обыкновенная"
+msgstr "Guelder rose"
+
+msgid "Листопадный кустарник влажных опушек с красными плодами."
+msgstr "A deciduous shrub with red fruit, found along damp woodland edges."
+
+msgid "Лещина обыкновенная"
+msgstr "Common hazel"
+
+msgid "Многоствольный кустарник подлеска; эктомикоризный хозяин."
+msgstr "A multi-stemmed shrub of the understorey and a host for ectomycorrhizal fungi."
+
+msgid "Вереск обыкновенный"
+msgstr "Heather"
+
+msgid "Вечнозелёный кустарничек светлых кислых почв; эрикоидная микориза пока только признак."
+msgstr "An evergreen dwarf shrub of open, acidic sites. Ericoid mycorrhiza is recorded as a trait only."
+
+msgid "Можжевельник обыкновенный"
+msgstr "Common juniper"
+
+msgid "Вечнозелёный хвойный кустарник опушек и светлых лесов."
+msgstr "An evergreen coniferous shrub of woodland edges and open forests."
+
+msgid "Ландыш майский"
+msgstr "Lily of the valley"
+
+msgid "Корневищный лесной многолетник с широкими листьями и белыми поникающими цветками."
+msgstr "A rhizomatous woodland perennial with broad leaves and nodding white flowers."
+
+msgid "Липа мелколистная"
+msgstr "Small-leaved lime"
+
+msgid "Теневыносливое листопадное дерево широколиственных и смешанных лесов."
+msgstr "A shade-tolerant deciduous tree of broadleaf and mixed forests."
+
+msgid "Брусника"
+msgstr "Lingonberry"
+
+msgid "Вечнозелёный кустарничек хвойных лесов; эрикоидная микориза пока только признак."
+msgstr "An evergreen dwarf shrub of coniferous forests. Ericoid mycorrhiza is recorded as a trait only."
+
+msgid "Щитовник мужской"
+msgstr "Male fern"
+
+msgid "Многолетний папоротник тенистого леса; размножается спорами, не семенами."
+msgstr "A perennial fern of shady woods. Reproduces by spores rather than seeds."
+
+msgid "Клён остролистный"
+msgstr "Norway maple"
+
+msgid "Листопадное дерево с широкой кроной и яркой осенней листвой."
+msgstr "A deciduous tree with a broad crown and bright autumn foliage."
+
+msgid "Таволга вязолистная"
+msgstr "Meadowsweet"
+
+msgid "Высокий многолетник сырых полян и берегов с кремовыми соцветиями."
+msgstr "A tall perennial with cream-coloured flower clusters, found in damp clearings and along streams."
+
+msgid "Дуб черешчатый"
+msgstr "Pedunculate oak"
+
+msgid "Долговечное листопадное дерево с широкой кроной; эктомикоризный хозяин."
+msgstr "A long-lived, broad-crowned deciduous tree and a host for ectomycorrhizal fungi."
+
+msgid "Страусник обыкновенный"
+msgstr "Ostrich fern"
+
+msgid "Крупный папоротник сырых лесов и пойм; споры представлены общим банком диаспор."
+msgstr "A large fern of damp woodland and floodplains. The shared propagule bank represents its spores."
+
+msgid "Сосна обыкновенная"
+msgstr "Scots pine"
+
+msgid "Светолюбивое хвойное дерево с высоко поднятой кроной; эктомикоризный хозяин."
+msgstr "A light-loving conifer with a high crown. A host for ectomycorrhizal fungi."
+
+msgid "Малина обыкновенная"
+msgstr "Red raspberry"
+
+msgid "Многолетнее растение с двухлетними побегами: плодоносящие стебли отмирают; модель не различает возраст побегов."
+msgstr "A perennial with biennial canes. Canes die after fruiting; the model does not track their ages separately."
+
+msgid "Рябина обыкновенная"
+msgstr "Rowan"
+
+msgid "Небольшое листопадное дерево с перистыми листьями и красными плодами."
+msgstr "A small deciduous tree with pinnate leaves and red fruit."
+
+msgid "Ель обыкновенная"
+msgstr "Norway spruce"
+
+msgid "Вечнозелёное хвойное дерево; теневыносливое и холодостойкое, образует верхний ярус."
+msgstr "A shade-tolerant, cold-hardy evergreen conifer that forms the upper canopy."
+
+msgid "Щучка дернистая"
+msgstr "Tufted hairgrass"
+
+msgid "Плотнодерновинный многолетний злак; обычен на влажных лугах и лесных полянах."
+msgstr "A densely tufted perennial grass of wet meadows and woodland clearings."
+
+msgid "Осока дернистая"
+msgstr "Tufted sedge"
+
+msgid "Осока низинных болот и заболоченных лугов; образует плотные кочки."
+msgstr "A sedge of fens and wet meadows that forms dense tussocks."
+
+msgid "Ветреница дубравная"
+msgstr "Wood anemone"
+
+msgid "Весеннее корневищное растение леса; ранняя фенология, без пищевой доступности по умолчанию."
+msgstr "A rhizomatous spring woodland herb. Emerges early and is not available as food by default."
+
+msgid "Вейник наземный"
+msgstr "Wood small-reed"
+
+msgid "Высокий многолетний злак лесных опушек, вырубок и лугов; образует густые куртины."
+msgstr "A tall perennial grass that forms dense stands on woodland edges, in clearings and in meadows."
+
+msgid "Кислица обыкновенная"
+msgstr "Wood sorrel"
+
+msgid "Низкое многолетнее травянистое растение с тройчатыми листьями; индикатор тенистых лесов."
+msgstr "A low perennial herb with three leaflets, typical of shady woodland."

@@ -78,18 +78,18 @@ func command(tool: String, point: Vector3, species_id := "birch") -> String:
 		or point.x >= plants.land.settings.extent
 		or point.z >= plants.land.settings.extent
 	):
-		return "Выбери участок внутри долины."
+		return tr("Выбери участок внутри долины.")
 	var cell := water.index_at(point.x, point.z)
 	match tool:
 		"plant":
 			var which := definition(species_id)
 			if which < 0 or supplies.get(species_id, 0) <= 0:
-				return "Эти саженцы закончились."
+				return tr("Эти саженцы закончились.")
 			if plants.species.size() >= plants.MAX_INDIVIDUALS:
-				return "На этом участке уже слишком много растений."
+				return tr("На этом участке уже слишком много растений.")
 			var d: ForestPlantDefinition = plants.land.settings.plants[which]
 			if water.depth[cell] > d.flood_depth_m:
-				return "Для этого растения здесь слишком глубоко."
+				return tr("Для этого растения здесь слишком глубоко.")
 			for i in plants.positions.size():
 				if (
 					plants.alive[i]
@@ -103,7 +103,7 @@ func command(tool: String, point: Vector3, species_id := "birch") -> String:
 						< .65
 					)
 				):
-					return "Слишком близко к другому растению."
+					return tr("Слишком близко к другому растению.")
 			point.y = plants.land.height_at(point.x, point.z) - .1
 			var elements := seedling_elements(d)
 			plants._append(which, point, seedling_size(d), .5, elements.x)
@@ -115,15 +115,15 @@ func command(tool: String, point: Vector3, species_id := "birch") -> String:
 			supplies[species_id] -= 1
 			actions += 1
 			update_structure()
-			return "%s · посажено" % d.display_name
+			return tr("%s · посажено") % tr(d.display_name)
 		"mulch":
 			if organic.x < .5:
-				return "Органика закончилась. Можно собрать её на другом участке."
+				return tr("Органика закончилась. Можно собрать её на другом участке.")
 			var amount := organic * (.5 / organic.x)
 			organic -= soil.deposit(point, amount)
 			actions += 1
 			update_structure()
-			return "Почва укрыта органикой."
+			return tr("Почва укрыта органикой.")
 		"collect":
 			var sample := soil.sample(point)
 			var c: float = minf(
@@ -134,7 +134,7 @@ func command(tool: String, point: Vector3, species_id := "birch") -> String:
 				)
 			)
 			if c <= .0001:
-				return "Здесь почти нет свежего опада."
+				return tr("Здесь почти нет свежего опада.")
 			# Withdraw organic elements in their local ratio; surface tag bounds C.
 			var oc: float = sample.get("organic_c_kg_m2", 0)
 			var amount := Vector3(
@@ -145,10 +145,10 @@ func command(tool: String, point: Vector3, species_id := "birch") -> String:
 			organic += soil.withdraw(point, amount, true)
 			actions += 1
 			update_structure()
-			return "Собрано немного опада."
+			return tr("Собрано немного опада.")
 		"barrier":
 			if barriers.size() >= 12:
-				return "Все преграды установлены. Можно убрать одну из прежних."
+				return tr("Все преграды установлены. Можно убрать одну из прежних.")
 			var b := ForestBarrier.new()
 			b.barrier_id = StringName("restoration_%d" % actions)
 			# Cross the local downhill vector; crest remains modest (35 cm).
@@ -178,7 +178,7 @@ func command(tool: String, point: Vector3, species_id := "birch") -> String:
 			barriers.append(b.to_record())
 			actions += 1
 			revision += 1
-			return "Небольшая преграда задержит сток."
+			return tr("Небольшая преграда задержит сток.")
 		"remove_barrier":
 			for i in barriers.size():
 				var b := barriers[i]
@@ -195,8 +195,8 @@ func command(tool: String, point: Vector3, species_id := "birch") -> String:
 					barriers.remove_at(i)
 					actions += 1
 					revision += 1
-					return "Преграда убрана."
-			return "Рядом нет преграды."
+					return tr("Преграда убрана.")
+			return tr("Рядом нет преграды.")
 	return ""
 
 

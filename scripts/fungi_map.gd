@@ -104,6 +104,6 @@ func _refresh_nearest() -> void:
 		biomass_texture.update(images[0])
 		resource_texture.update(images[1])
 	label.text = (
-		"УЧАСТОК %d · G закрыть\n%s\n%.0f м · шаг %.2f м · кг C/м²\n↑ мицелий · ↓ доступный C"
-		% [selected_plot + 1, plot.definition.display_name, n * cell_size, cell_size]
+		tr("УЧАСТОК %d · G закрыть\n%s\n%.0f м · шаг %.2f м · кг C/м²\n↑ мицелий · ↓ доступный C")
+		% [selected_plot + 1, tr(plot.definition.display_name), n * cell_size, cell_size]
 	)

@@ -1093,19 +1093,19 @@ func inspect(id: int) -> Dictionary:
 	if id < 0 or id >= species.size():
 		return {}
 	var d: ForestPlantDefinition = land.settings.plants[species[id]]
-	var stage := "молодое" if age_years[id] < d.mature_age_years else "взрослое"
+	var stage := tr("молодое") if age_years[id] < d.mature_age_years else tr("взрослое")
 	if (
 		d.life_cycle == &"annual"
 		and alive[id]
 		and age_years[id] >= d.mature_age_years
 		and seed_c[id] > 0
 	):
-		stage = "семенная стадия"
+		stage = tr("семенная стадия")
 	if not alive[id]:
 		stage = (
-			"сухое растение · семенной банк"
+			tr("сухое растение · семенной банк")
 			if d.life_cycle == &"annual" and seed_c[id] > 0
-			else "погибло"
+			else tr("погибло")
 		)
 	return {
 		"id": id,
@@ -1117,16 +1117,16 @@ func inspect(id: int) -> Dictionary:
 				d.latin_name,
 				(
 					{
-						&"tree": "дерево",
-						&"shrub": "кустарник",
-						&"dwarf_shrub": "кустарничек",
-						&"herb": "трава",
-						&"grass": "злак"
+						&"tree": tr("дерево"),
+						&"shrub": tr("кустарник"),
+						&"dwarf_shrub": tr("кустарничек"),
+						&"herb": tr("трава"),
+						&"grass": tr("злак")
 					}
 					. get(d.growth_form, d.growth_form)
 				),
 				(
-					{&"annual": "однолетнее", &"biennial": "двулетнее", &"perennial": "многолетнее"}
+					{&"annual": tr("однолетнее"), &"biennial": tr("двулетнее"), &"perennial": tr("многолетнее")}
 					. get(d.life_cycle, d.life_cycle)
 				)
 			]
@@ -1160,34 +1160,34 @@ func inspect(id: int) -> Dictionary:
 			"Древесина":
 			(
 				(
-					"свалено бобрами · осталось %.2f кг C переносимых ветвей" % available_wood_c(id)
+					tr("свалено бобрами · осталось %.2f кг C переносимых ветвей") % available_wood_c(id)
 					if cut_stems.has(id)
-					else "валежник · %.1f биолет" % (fallen_age_s[id] / ForestClimate.YEAR_S)
+					else tr("валежник · %.1f биолет") % (fallen_age_s[id] / ForestClimate.YEAR_S)
 				)
 				if fallen[id]
-				else "на корню"
+				else tr("на корню")
 			),
 			"Урожай":
-			"%.4f кг C спелых плодов" % fruit_c[id] if d.fruit_bearing else "нет мясистых плодов",
+			tr("%.4f кг C спелых плодов") % fruit_c[id] if d.fruit_bearing else tr("нет мясистых плодов"),
 			"Возобновление":
 			(
-				"Споры; общий конечный банк диаспор"
+				tr("Споры; общий конечный банк диаспор")
 				if d.propagule_kind == &"spore"
-				else "Семена; конечный семенной банк"
+				else tr("Семена; конечный семенной банк")
 			),
 			"Микориза":
 			(
 				{
-					&"none": "нет",
-					&"ecto": "эктомикориза: обмен при дефиците N/P",
-					&"arbuscular": "арбускулярная: признак, обмен пока не рассчитан",
-					&"ericoid": "эрикоидная: признак, обмен пока не рассчитан"
+					&"none": tr("нет"),
+					&"ecto": tr("эктомикориза: обмен при дефиците N/P"),
+					&"arbuscular": tr("арбускулярная: признак, обмен пока не рассчитан"),
+					&"ericoid": tr("эрикоидная: признак, обмен пока не рассчитан")
 				}
 				. get(d.mycorrhiza_type)
 			),
 			"Запасы":
 			(
-				"C %.3f кг · N %.4f кг · P %.5f кг"
+				tr("C %.3f кг · N %.4f кг · P %.5f кг")
 				% [
 					biomass_c[id] + dead_c[id],
 					biomass_n[id] + dead_n[id],
@@ -1196,11 +1196,11 @@ func inspect(id: int) -> Dictionary:
 			),
 			"Условия":
 			(
-				"Свет %.0f%% · вода %.0f%% · питание %.0f%%"
+				tr("Свет %.0f%% · вода %.0f%% · питание %.0f%%")
 				% [light[id] * 100, last_supply[id] * 100, last_nutrient[id] * 100]
 			),
 			"Возраст":
-			"с прорастания" if id >= species.size() - recruits else "задан при инициализации"
+			tr("с прорастания") if id >= species.size() - recruits else tr("задан при инициализации")
 		}
 	}
 

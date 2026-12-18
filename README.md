@@ -1,27 +1,22 @@
-# Тихая долина · Forest Observatory
+# Forest Observatory · Quiet Valley
 
-Лесная обсерватория на Redot и Terrain3D. В «Лесной пойме» можно пройти ручей вброд, [найти перекат на слух](docs/guide.md#у-воды) и посмотреть, как бобры меняют русло. В долине и на открытых склонах «Запустения» можно высаживать растения, переносить опад и задерживать воду небольшими преградами. Переход к следующему сезону показывает последствия вмешательств в экосистему.
+**English** · [Русский](README.ru.md)
 
-![Лесная пойма в работающем приложении](art/menu/floodplain.png)
+A first-person forest simulation built with Redot and Terrain3D. Wade across a stream, plant a stand of alder or follow a beaver carrying branches to the sound of running water. The terrain you walk on is also the catchment that supplies the forest.
 
-## С чего начать
+![Forest Floodplain in the running game](art/menu/floodplain.png)
 
-| Хочется… | Куда идти |
-|---|---|
-| Восстанавливать запустение и переходить между сезонами | [Первый игровой цикл](docs/restoration.md) |
-| Запустить и разобраться за десять минут | [Первое знакомство](docs/guide.md) |
-| Понять расчёты, единицы и ограничения | [Все модели](docs/models.md) |
-| Изменить код, вид или параметры | [Разработка и проверки](docs/development.md) |
-| Добавить растение или животное | [Каталог ресурсов](docs/species.md), [движения животных](docs/animal-motion.md) |
-| Понаблюдать за бобрами или проверить, можно ли их обмануть динамиком | [Управление](docs/guide.md), [рубка леса, хатка и вода в пойме](verification/beaver-ecosystem.md) |
-| Разобраться в численной гидрологии | [Native-ядро](native/README.md) |
-| Посмотреть историю решений | [Датированные проверки](verification/), [исторический план](DEVELOPMENT_PLAN.md) |
+## Try it
 
-## Запуск из исходников
+- **Forest Floodplain** — start near a beaver lodge. Find a riffle by ear. Press **L** over dry ground to play a decoy stream and watch where the family takes its wood.
+- **Quiet Valley** — fly up to a spring in a side ravine, trace the water into the main channel and inspect the soil beneath the trees.
+- **Barren Slopes** — slow the runoff, move leaf litter and plant the first seedlings. Advance to the next season to see what survives.
 
-Для запуска нужны **Linux x86_64, Redot 26.3, Forward+ / Vulkan и NVIDIA**. Для сборки — Git, CMake, компилятор C++17 и Python 3.
+[Field guide and controls](docs/guide.en.md) · [Hydrology and numerical checks](native/README.md) · [Russian model reference](docs/models.md)
 
-Получение репозитория, сборка и запуск:
+## Run from source
+
+Tested on **Linux x86_64, Redot 26.3, Vulkan Forward+ and NVIDIA**. Install the Redot editor separately. Building the native extension requires Git, CMake, a C++17 compiler and Python 3. The first build downloads a pinned revision of `redot-cpp`.
 
 ```bash
 git clone https://github.com/diregoblin/forest-observatory.git
@@ -32,20 +27,22 @@ export REDOT_BIN=/absolute/path/to/redot.linuxbsd.editor.x86_64
 ./tools/run.sh
 ```
 
-Redot устанавливается отдельно. При первой сборке скрипт скачает закреплённую версию `redot-cpp`. Подробности — в [руководстве разработчика](docs/development.md).
+Use the top-right language button on the start screen for **English** or **Русский**. Your choice persists independently of your worlds. For a one-off choice, run `./tools/run.sh -- --language=en` or `--language=ru`.
 
-## В долине
+The launcher checks NVIDIA temperature telemetry before and during play. It stops the process at 75 °C or if telemetry disappears. This is a conservative project limit, not a hardware shutdown threshold.
 
-Выбери карту в главном меню. Работа начинается от первого лица возле низинного болота; действия выбираются в нижнем списке и применяются ЛКМ по земле. **«До следующего сезона»** включает прерываемый таймлапс. Подробности и ограничения — в [описании игрового цикла](docs/restoration.md).
+## What the forest models
 
-Пробел — пауза; WASD — движение, ПКМ — взгляд; ЛКМ — карточка объекта. Внизу — скорость и меню **«Камера»** с прогулкой, полётом и точками наблюдения, включая **«Тихий ключ»** в боковом овраге. **Esc** открывает меню, **V** — общую карту воды и почвы, **G** — локальный грибной участок. Остальное можно освоить по ходу [короткой прогулки](docs/guide.md#первая-прогулка).
+Surface water, groundwater, soil, plants, animals and fungi advance together. Plants use local water and nutrients. Animals forage, leave tracks and return matter to the soil. Different clocks let you watch a day and a growing season without accelerating stream physics by the same factor. Parameters are illustrative; numerical conservation alone does not validate predictions about a real forest.
 
-Долина занимает 512 × 512 м. В ней связаны поверхностная и грунтовая вода, почвенные запасы углерода, азота и фосфора, 30 исходных видов растений, осока и тростник в игровых сценариях, три грибных участка и пять видов животных. Растения расходуют воду и питательные вещества, животные ищут корм, опад и остатки возвращаются в почву. У каждого переноса есть источник и получатель.
+The main valley covers 512 × 512 m. The smaller 128 × 128 m floodplain uses the same water solver. Foam and the sound of the stream respond to discharge and water-level differences. Ripples from wading or swimming are visual; they do not move water in the solver.
 
-Модели написаны на C++ и GDScript. Их устройство, параметры и масштабы времени описаны в [справке](docs/models.md). Скриншоты сняты в приложении; [скрипт захвата и условия](docs/development.md#скриншоты) позволяют их воспроизвести.
+## Development
 
-## Лицензия
+- `./tools/check.sh` builds the native code and runs the headless regression suite.
+- [Language files and preview checks](docs/guide.en.md#checking-a-translation)
+- [Development notes](docs/development.md), [plant and animal resources](docs/species.md), [animal movement](docs/animal-motion.md), [restoration](docs/restoration.md) and [verification notes](verification/) are primarily in Russian.
 
-Собственный код и документация проекта доступны под [MIT](LICENSE). Лицензии включённых зависимостей и научные источники перечислены в [атрибуции](docs/development.md#лицензии-и-атрибуция).
+## Licence
 
-Если сделаете что-нибудь на основе этого проекта — дайте знать! Например, поделитесь ссылкой в [Issues](https://github.com/diregoblin/forest-observatory/issues). Нам интересно увидеть, что из него вырастет.
+Original code and documentation: [MIT](LICENSE). See [third-party licences and scientific sources](docs/development.md#лицензии-и-атрибуция). If you build something with the observatory, we would love to see it in [Issues](https://github.com/diregoblin/forest-observatory/issues).

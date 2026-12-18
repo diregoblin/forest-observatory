@@ -63,9 +63,9 @@ func configure(settings: ForestSettings, animal_definitions: Array = []) -> void
 	heading.position = Vector2(28, 22)
 	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(heading)
-	_label(heading, ForestScenarios.title(settings.scenario_id), 21, Color(.97, .96, .87))
+	_label(heading, tr(ForestScenarios.title(settings.scenario_id)), 21, Color(.97, .96, .87))
 	status_label = _label(heading, "", 14, Color(.86, .89, .79))
-	options_button = _button(root, "Меню", func(): set_options_open(true))
+	options_button = _button(root, tr("Меню"), func(): set_options_open(true))
 	options_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	options_button.offset_left = -116
 	options_button.offset_right = -28
@@ -82,9 +82,9 @@ func configure(settings: ForestSettings, animal_definitions: Array = []) -> void
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 6)
 	playback.add_child(bar)
-	pause_button = _button(bar, "Пауза", func(): pause_requested.emit())
+	pause_button = _button(bar, tr("Пауза"), func(): pause_requested.emit())
 	pause_button.custom_minimum_size.x = 104
-	pause_button.tooltip_text = "Пауза / продолжить · Пробел"
+	pause_button.tooltip_text = tr("Пауза / продолжить · Пробел")
 	var speed_group := ButtonGroup.new()
 	for speed in [1, 2, 4, 8]:
 		var button := _button(bar, "×" + str(speed), func(): speed_requested.emit(float(speed)))
@@ -92,7 +92,7 @@ func configure(settings: ForestSettings, animal_definitions: Array = []) -> void
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.toggle_mode = true
 		button.button_group = speed_group
-		button.tooltip_text = "Общий темп воды, суток и года ×%d" % speed
+		button.tooltip_text = tr("Общий темп воды, суток и года ×%d") % speed
 		button.add_theme_color_override("font_pressed_color", Color(.97, .96, .87))
 		button.add_theme_color_override("font_hover_pressed_color", Color(.97, .96, .87))
 		var selected := _panel_style(4)
@@ -100,20 +100,20 @@ func configure(settings: ForestSettings, animal_definitions: Array = []) -> void
 		button.add_theme_stylebox_override("pressed", selected)
 		speed_buttons[float(speed)] = button
 	view_selector = MenuButton.new()
-	view_selector.text = "Камера ▾"
+	view_selector.text = tr("Камера ▾")
 	view_selector.focus_mode = Control.FOCUS_ALL
 	view_selector.custom_minimum_size = Vector2(126, 30)
 	view_selector.add_theme_font_size_override("font_size", 15)
 	view_selector.add_theme_stylebox_override("normal", _panel_style(6))
 	bar.add_child(view_selector)
-	view_selector.get_popup().add_radio_check_item("Полёт", 1001)
-	view_selector.get_popup().add_radio_check_item("Прогулка", 1002)
+	view_selector.get_popup().add_radio_check_item(tr("Полёт"), 1001)
+	view_selector.get_popup().add_radio_check_item(tr("Прогулка"), 1002)
 	view_selector.get_popup().set_item_checked(0, true)
-	view_selector.get_popup().add_separator("Точки наблюдения")
-	var labels := ["Над кронами", "У ручья", "У преграды", "Грибная поляна"]
+	view_selector.get_popup().add_separator(tr("Точки наблюдения"))
+	var labels := [tr("Над кронами"), tr("У ручья"), tr("У преграды"), tr("Грибная поляна")]
 	for definition in animal_definitions:
-		labels.append(definition.get_meta(&"population_label", definition.display_name))
-	labels.append("Бобровая хатка" if settings.floodplain_terraces else "Тихий ключ")
+		labels.append(tr(definition.get_meta(&"population_label", definition.display_name)))
+	labels.append(tr("Бобровая хатка") if settings.floodplain_terraces else tr("Тихий ключ"))
 	for index in labels.size():
 		view_selector.get_popup().add_item(labels[index], index + 1)
 	view_selector.get_popup().id_pressed.connect(
@@ -191,88 +191,88 @@ func _build_options(root: Control, settings: ForestSettings) -> void:
 	panel.add_child(content)
 	var header := HBoxContainer.new()
 	content.add_child(header)
-	var title := _label(header, "Меню", 26, Color(.97, .96, .87))
+	var title := _label(header, tr("Меню"), 26, Color(.97, .96, .87))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_button(header, "В лес", func(): set_options_open(false))
+	_button(header, tr("В лес"), func(): set_options_open(false))
 	options_tabs = TabContainer.new()
 	options_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	options_tabs.add_theme_font_size_override("font_size", 16)
 	options_tabs.add_theme_stylebox_override("panel", _panel_style(16))
 	content.add_child(options_tabs)
-	var graphics := _options_page("Вид")
-	_label(graphics, "ОТРИСОВКА", 12, Color(.70, .76, .60))
-	style_button = _button(graphics, "Вид · Пиксельный · F8", func(): style_requested.emit())
+	var graphics := _options_page(tr("Вид"))
+	_label(graphics, tr("ОТРИСОВКА"), 12, Color(.70, .76, .60))
+	style_button = _button(graphics, tr("Вид · Пиксельный · F8"), func(): style_requested.emit())
 	style_button.visible = false  # Internal A/B controls are not a product setting.
 	frame_limit_button = _button(
-		graphics, "Лимит кадров · 60 FPS", func(): frame_limit_requested.emit()
+		graphics, tr("Лимит кадров · 60 FPS"), func(): frame_limit_requested.emit()
 	)
 	frame_limit_button.tooltip_text = (
-		"Лимит 30 / 60 кадров в секунду. 30 FPS могут снизить нагрузку на видеокарту."
-		+ "\nПри нехватке производительности фактический темп мира может быть ниже выбранного."
+		tr("Лимит 30 / 60 кадров в секунду. 30 FPS могут снизить нагрузку на видеокарту.")
+		+ tr("\nПри нехватке производительности фактический темп мира может быть ниже выбранного.")
 	)
 	bank_relief_button = CheckButton.new()
-	bank_relief_button.text = "Микрорельеф берегов"
-	bank_relief_button.tooltip_text = "Мелкие неровности сухого песка вблизи. Добавляет геометрию и нагрузку на GPU."
+	bank_relief_button.text = tr("Микрорельеф берегов")
+	bank_relief_button.tooltip_text = tr("Мелкие неровности сухого песка вблизи. Добавляет геометрию и нагрузку на GPU.")
 	bank_relief_button.toggled.connect(func(enabled: bool): bank_relief_requested.emit(enabled))
 	graphics.add_child(bank_relief_button)
 	grass_lighting_button = CheckButton.new()
-	grass_lighting_button.text = "Освещение травы от земли"
+	grass_lighting_button.text = tr("Освещение травы от земли")
 	grass_lighting_button.button_pressed = true
-	grass_lighting_button.tooltip_text = "Согласовать свет и тени пучков с поверхностью под ними."
+	grass_lighting_button.tooltip_text = tr("Согласовать свет и тени пучков с поверхностью под ними.")
 	grass_lighting_button.toggled.connect(func(value: bool): grass_lighting_requested.emit(value))
 	graphics.add_child(grass_lighting_button)
 	cloud_shadows_button = CheckButton.new()
-	cloud_shadows_button.text = "Тени облаков"
+	cloud_shadows_button.text = tr("Тени облаков")
 	cloud_shadows_button.button_pressed = true
-	cloud_shadows_button.tooltip_text = "Движущиеся тени низких облаков на всём лесу. Добавляет нагрузку на GPU."
+	cloud_shadows_button.tooltip_text = tr("Движущиеся тени низких облаков на всём лесу. Добавляет нагрузку на GPU.")
 	cloud_shadows_button.toggled.connect(func(value: bool): cloud_shadows_requested.emit(value))
 	graphics.add_child(cloud_shadows_button)
 	var shadow_row := HBoxContainer.new()
 	graphics.add_child(shadow_row)
-	var shadow_label := _label(shadow_row, "Качество теней", 16, Color(.86, .89, .79))
+	var shadow_label := _label(shadow_row, tr("Качество теней"), 16, Color(.86, .89, .79))
 	shadow_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shadow_quality_selector = OptionButton.new()
 	for quality in [
-		["Низкое", RenderingServer.SHADOW_QUALITY_SOFT_LOW],
-		["Среднее", RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM],
-		["Высокое", RenderingServer.SHADOW_QUALITY_SOFT_HIGH],
-		["Максимальное", RenderingServer.SHADOW_QUALITY_SOFT_ULTRA]
+		[tr("Низкое"), RenderingServer.SHADOW_QUALITY_SOFT_LOW],
+		[tr("Среднее"), RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM],
+		[tr("Высокое"), RenderingServer.SHADOW_QUALITY_SOFT_HIGH],
+		[tr("Максимальное"), RenderingServer.SHADOW_QUALITY_SOFT_ULTRA]
 	]:
 		shadow_quality_selector.add_item(quality[0], quality[1])
-	shadow_quality_selector.tooltip_text = "Качество мягких солнечных теней от облаков и деревьев. Выше — меньше зернистость, больше нагрузка на видеокарту."
+	shadow_quality_selector.tooltip_text = tr("Качество мягких солнечных теней от облаков и деревьев. Выше — меньше зернистость, больше нагрузка на видеокарту.")
 	shadow_quality_selector.item_selected.connect(
 		func(index: int): shadow_quality_requested.emit(shadow_quality_selector.get_item_id(index))
 	)
 	shadow_row.add_child(shadow_quality_selector)
 	volumetric_button = CheckButton.new()
-	volumetric_button.text = "Объёмный свет"
-	volumetric_button.tooltip_text = "Солнечные лучи и объёмная дымка. Эффект заметнее среди деревьев навстречу солнцу; добавляет нагрузку на GPU."
+	volumetric_button.text = tr("Объёмный свет")
+	volumetric_button.tooltip_text = tr("Солнечные лучи и объёмная дымка. Эффект заметнее среди деревьев навстречу солнцу; добавляет нагрузку на GPU.")
 	volumetric_button.disabled = RenderingServer.get_current_rendering_method() != "forward_plus"
 	volumetric_button.toggled.connect(func(value: bool): volumetric_requested.emit(value))
 	graphics.add_child(volumetric_button)
-	_label(graphics, "F — скрыть или вернуть весь интерфейс", 15, Color(.79, .84, .74))
+	_label(graphics, tr("F — скрыть или вернуть весь интерфейс"), 15, Color(.79, .84, .74))
 
-	var world := _options_page("Мир")
-	_label(world, "ЭКСПЕРИМЕНТЫ", 12, Color(.70, .76, .60))
-	rain_button = _button(world, "Дождь · ВЫКЛ", func(): rain_requested.emit())
+	var world := _options_page(tr("Мир"))
+	_label(world, tr("ЭКСПЕРИМЕНТЫ"), 12, Color(.70, .76, .60))
+	rain_button = _button(world, tr("Дождь · ВЫКЛ"), func(): rain_requested.emit())
 	rain_button.tooltip_text = (
-		"Изменить осадки до следующего погодного фронта." + " Затем вернётся динамическая погода."
+		tr("Изменить осадки до следующего погодного фронта.") + tr(" Затем вернётся динамическая погода.")
 	)
-	dam_button = _button(world, "Преграда · НЕТ", func(): dam_requested.emit())
-	season_button = _button(world, "Сезоны · T", func(): season_requested.emit())
+	dam_button = _button(world, tr("Преграда · НЕТ"), func(): dam_requested.emit())
+	season_button = _button(world, tr("Сезоны · T"), func(): season_requested.emit())
 	world.add_child(HSeparator.new())
-	_label(world, "СОСТОЯНИЕ МИРА", 12, Color(.70, .76, .60))
-	_button(world, "Сохранить · F5", func(): save_requested.emit())
-	_button(world, "Загрузить · F9", func(): load_requested.emit())
+	_label(world, tr("СОСТОЯНИЕ МИРА"), 12, Color(.70, .76, .60))
+	_button(world, tr("Сохранить · F5"), func(): save_requested.emit())
+	_button(world, tr("Загрузить · F9"), func(): load_requested.emit())
 
-	var data := _options_page("Наблюдения")
+	var data := _options_page(tr("Наблюдения"))
 	var maps := HBoxContainer.new()
 	data.add_child(maps)
-	_button(maps, "Мицелий · G", func(): _show_layer(func(): fungi_map_requested.emit()))
-	_button(maps, "Вода и почва · V", func(): _show_layer(func(): soil_layers_requested.emit()))
+	_button(maps, tr("Мицелий · G"), func(): _show_layer(func(): fungi_map_requested.emit()))
+	_button(maps, tr("Вода и почва · V"), func(): _show_layer(func(): soil_layers_requested.emit()))
 	_label(
 		data,
-		"ЛЕСНОЙ ВОДОСБОР · %d × %d м" % [settings.extent, settings.extent],
+		tr("ЛЕСНОЙ ВОДОСБОР · %d × %d м") % [settings.extent, settings.extent],
 		12,
 		Color(.70, .76, .60)
 	)
@@ -285,25 +285,26 @@ func _build_options(root: Control, settings: ForestSettings) -> void:
 	data.add_child(HSeparator.new())
 	notes_container = VBoxContainer.new()
 	data.add_child(notes_container)
-	_label(notes_container, "ПОЛЕВЫЕ ЗАМЕТКИ", 12, Color(.85, .86, .68))
+	_label(notes_container, tr("ПОЛЕВЫЕ ЗАМЕТКИ"), 12, Color(.85, .86, .68))
+	notices[0] = tr(notices[0])
 	journal = _label(notes_container, notices[0], 15, Color(.94, .94, .85))
 	journal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
-	var help := _options_page("Управление")
-	_label(help, "КАМЕРА", 12, Color(.70, .76, .60))
+	var help := _options_page(tr("Управление"))
+	_label(help, tr("КАМЕРА"), 12, Color(.70, .76, .60))
 	_label(
 		help,
 		(
-			"WASD — движение · ПКМ — повернуть взгляд\n"
-			+ "Q / E — высота в полёте · Shift — быстрее\n"
-			+ "P — прогулка / полёт · 1–9 — точки наблюдения"
+			tr("WASD — движение · ПКМ — повернуть взгляд\n")
+			+ tr("Q / E — высота в полёте · Shift — быстрее\n")
+			+ tr("P — прогулка / полёт · 1–9 — точки наблюдения")
 		),
 		16,
 		Color(.93, .94, .83)
 	)
 	_label(
 		help,
-		"ЛКМ — карточка растения, гриба или животного\nC — следовать за выбранным животным",
+		tr("ЛКМ — карточка растения, гриба или животного\nC — следовать за выбранным животным"),
 		16,
 		Color(.93, .94, .83)
 	)
@@ -311,11 +312,11 @@ func _build_options(root: Control, settings: ForestSettings) -> void:
 	_label(
 		help,
 		(
-			"Пробел — пауза · R — дождь · B — преграда"
-			+ "\nL — поставить под курсором / убрать динамик для бобров"
-			+ "\nT — просмотр сезонов · G — мицелий · V — вода и почва"
-			+ "\nF5 — сохранить · F9 — загрузить"
-			+ "\nF — интерфейс · Esc — опции / вернуться в лес"
+			tr("Пробел — пауза · R — дождь · B — преграда")
+			+ tr("\nL — поставить под курсором / убрать динамик для бобров")
+			+ tr("\nT — просмотр сезонов · G — мицелий · V — вода и почва")
+			+ tr("\nF5 — сохранить · F9 — загрузить")
+			+ tr("\nF — интерфейс · Esc — опции / вернуться в лес")
 		),
 		16,
 		Color(.85, .89, .74)
@@ -405,8 +406,8 @@ func refresh(
 ) -> void:
 	info.text = (
 		(
-			"Вода  %02d:%02d:%02d\nПоверхность  %d м³\nВ почве  %d м³ · под ней %d м³"
-			+ "\nТемп мира ×%.0f · факт ×%.1f"
+			tr("Вода  %02d:%02d:%02d\nПоверхность  %d м³\nВ почве  %d м³ · под ней %d м³")
+			+ tr("\nТемп мира ×%.0f · факт ×%.1f")
 		)
 		% [
 			int(water.clock / 3600),
@@ -422,14 +423,14 @@ func refresh(
 	for speed in speed_buttons:
 		speed_buttons[speed].set_pressed_no_signal(is_equal_approx(speed, requested_speed))
 	weather_label.text = (
-		"Дождь  %.0f мм/ч" % (water.config.rainfall_m_s * 3600000.0)
+		tr("Дождь  %.0f мм/ч") % (water.config.rainfall_m_s * 3600000.0)
 		if water.raining
-		else "Переменная облачность"
+		else tr("Переменная облачность")
 	)
-	plant_label.text = "%d деревьев · рост травы %d" % [vegetation.tree_count, groundcover.ticks]
+	plant_label.text = tr("%d деревьев · рост травы %d") % [vegetation.tree_count, groundcover.ticks]
 	if trees != null:
 		plant_label.text = (
-			"%d живых растений · %d видов"
+			tr("%d живых растений · %d видов")
 			% [trees.alive.count(1), trees.land.settings.plants.size()]
 		)
 	if not climate.is_empty():
@@ -438,48 +439,56 @@ func refresh(
 			% [
 				climate.date,
 				climate.time,
-				" · ПРОСМОТР" if preview else "",
-				climate.get("weather_title", climate.season),
+				tr(" · ПРОСМОТР") if preview else "",
+				_weather(climate.get("weather_title", climate.season)),
 				climate.temperature_c
 			]
 		)
 		calendar_label.text = (
-			"Год %d · %s · %s\n%s · %.0f °C · свет %.1f ч\nСутки %s · год %s%s"
+			tr("Год %d · %s · %s\n%s · %.0f °C · свет %.1f ч\nСутки %s · год %s%s")
 			% [
 				climate.year,
 				climate.date,
 				climate.time,
-				climate.season,
+				tr(climate.season),
 				climate.temperature_c,
 				climate.daylight_h,
 				_duration(water.config.day_water_s() / requested_speed),
 				_duration(water.config.year_water_s() / requested_speed),
-				" · ПРОСМОТР" if preview else ""
+				tr(" · ПРОСМОТР") if preview else ""
 			]
 		)
 		calendar_label.tooltip_text = (
-			"Длительности при выбранном темпе; при нагрузке весь мир замедляется вместе."
+			tr("Длительности при выбранном темпе; при нагрузке весь мир замедляется вместе.")
 			+ (
-				"\nМножитель суток ×%.0f, биологического времени ×%.0f к водным секундам."
+				tr("\nМножитель суток ×%.0f, биологического времени ×%.0f к водным секундам.")
 				% [water.config.day_speed_multiplier, water.config.year_speed_multiplier]
 			)
 		)
 		if climate.has("relative_humidity"):
 			calendar_label.tooltip_text += (
-				"\nВлажность воздуха возле наблюдателя: %.0f%%." % (climate.relative_humidity * 100)
+				tr("\nВлажность воздуха возле наблюдателя: %.0f%%.") % (climate.relative_humidity * 100)
 			)
 		calendar_label.text += (
-			"\n%s · ветер %.1f м/с"
-			% [climate.get("weather_title", "Просмотр сезона"), climate.get("wind_m_s", 0.0)]
+			tr("\n%s · ветер %.1f м/с")
+			% [_weather(climate.get("weather_title", "Просмотр сезона")), climate.get("wind_m_s", 0.0)]
 		)
-		season_button.text = "К расчёту · T" if preview else "Сезоны · T"
+		season_button.text = tr("К расчёту · T") if preview else tr("Сезоны · T")
 
-	rain_button.text = "Дождь · ВКЛ" if water.raining else "Дождь · ВЫКЛ"
-	dam_button.text = "Преграда · ЕСТЬ" if barrier_enabled else "Преграда · НЕТ"
+	rain_button.text = tr("Дождь · ВКЛ") if water.raining else tr("Дождь · ВЫКЛ")
+	dam_button.text = tr("Преграда · ЕСТЬ") if barrier_enabled else tr("Преграда · НЕТ")
+
+
+# The weather snapshot stays locale-independent, even during a worker tick.
+func _weather(title: String) -> String:
+	var prefix := "Шторм · "
+	if title.begins_with(prefix):
+		return tr(prefix) + tr(title.trim_prefix(prefix))
+	return tr(title)
 
 
 func _duration(seconds: float) -> String:
-	return "%.1f мин" % (seconds / 60.0) if seconds >= 60 else "%.1f с" % seconds
+	return tr("%.1f мин") % (seconds / 60.0) if seconds >= 60 else tr("%.1f с") % seconds
 
 
 func configure_fungi(fungi: ForestFungi, observer: Node3D) -> void:
@@ -497,17 +506,17 @@ func toggle_fungi_map() -> void:
 
 func refresh_fungi(view: ForestFungiView) -> void:
 	fungi_label.text = (
-		"%d грибов · %d групп\nМицелий: %d участка почвы"
+		tr("%d грибов · %d групп\nМицелий: %d участка почвы")
 		% [view.body_count, view.group_count, view.model.plots.size()]
 	)
 	if view.model.metrics().boundary_affected:
-		fungi_label.text += "\nФронт достиг границы участка"
+		fungi_label.text += tr("\nФронт достиг границы участка")
 	if fungi_map.visible:
 		fungi_map.refresh()
 
 
 func set_paused(paused: bool) -> void:
-	pause_button.text = "Продолжить" if paused else "Пауза"
+	pause_button.text = tr("Продолжить") if paused else tr("Пауза")
 
 
 func notice(s: String) -> void:

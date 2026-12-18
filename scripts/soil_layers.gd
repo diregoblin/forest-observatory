@@ -69,19 +69,19 @@ func configure() -> void:
 	box.add_theme_constant_override("separation", 6)
 	add_child(box)
 	var title := Label.new()
-	title.text = "СЛОИ ВОДЫ И ПОЧВЫ · V закрыть"
+	title.text = tr("СЛОИ ВОДЫ И ПОЧВЫ · V закрыть")
 	box.add_child(title)
 	for layer in LAYERS:
-		selector.add_item(layer.title)
+		selector.add_item(tr(layer.title))
 	selector.select(selected)
 	selector.item_selected.connect(func(index: int): layer_requested.emit(index))
 	box.add_child(selector)
-	hide_cover.text = "Скрыть лес и поверхностную воду"
+	hide_cover.text = tr("Скрыть лес и поверхностную воду")
 	hide_cover.button_pressed = true
 	hide_cover.toggled.connect(func(_value: bool): cover_requested.emit())
 	box.add_child(hide_cover)
 	var caption := Label.new()
-	caption.text = "Север ↑ · вся долина · наведи на карту"
+	caption.text = tr("Север ↑ · вся долина · наведи на карту")
 	caption.add_theme_font_size_override("font_size", 13)
 	box.add_child(caption)
 	map_material.shader = preload("res://shaders/soil_diagnostic_map.gdshader")
@@ -114,12 +114,12 @@ func configure() -> void:
 		box.add_child(label)
 	var note := Label.new()
 	note.text = (
-		"Вода: эквивалентный слой, не влажность.\n"
-		+ "C/N/P: запас элемента, не концентрация.\n"
-		+ "Опад — часть органического C.\n"
-		+ "Источники: заданный приток извне.\n"
-		+ "Выход грунтовой воды: расчётный поток.\n"
-		+ "Цвет обрезан по шкале; числа — нет."
+		tr("Вода: эквивалентный слой, не влажность.\n")
+		+ tr("C/N/P: запас элемента, не концентрация.\n")
+		+ tr("Опад — часть органического C.\n")
+		+ tr("Источники: заданный приток извне.\n")
+		+ tr("Выход грунтовой воды: расчётный поток.\n")
+		+ tr("Цвет обрезан по шкале; числа — нет.")
 	)
 	note.add_theme_font_size_override("font_size", 13)
 	box.add_child(note)
@@ -167,7 +167,7 @@ func refresh(soil: ForestSoil, water: ForestWatershed) -> void:
 	resolution = water.resolution
 	cell_size = water.cell_size
 	limit = scale_limit(selected, water.config.soil_profile)
-	units = LAYERS[selected].get("units", "мм" if LAYERS[selected].has("water") else "г/м²")
+	units = tr(LAYERS[selected].get("units", "мм" if LAYERS[selected].has("water") else "г/м²"))
 	var image := Image.create(resolution, resolution, false, Image.FORMAT_RGBA8)
 	var minimum := INF
 	var maximum := -INF
@@ -201,12 +201,12 @@ func refresh(soil: ForestSoil, water: ForestWatershed) -> void:
 	scale_label.text = (
 		"0                  %.2f                  %.2f %s" % [limit * .5, limit, units]
 	)
-	range_label.text = "В долине: %.3f–%.3f %s" % [minimum, maximum, units]
+	range_label.text = tr("В долине: %.3f–%.3f %s") % [minimum, maximum, units]
 	stamp_label.text = (
-		"Сетка %.2f м%s\nВода t = %.1f с"
+		tr("Сетка %.2f м%s\nВода t = %.1f с")
 		% [
 			cell_size,
-			" / %.2f м под грибами" % fine_patches[0].dx if not fine_patches.is_empty() else "",
+			tr(" / %.2f м под грибами") % fine_patches[0].dx if not fine_patches.is_empty() else "",
 			water.clock
 		]
 	)
@@ -280,7 +280,7 @@ func _map_input(event: InputEvent) -> void:
 
 func _show_sample() -> void:
 	if hovered_cell < 0 or hovered_cell >= values.size():
-		sample_label.text = "Ячейка: наведи курсор на карту"
+		sample_label.text = tr("Ячейка: наведи курсор на карту")
 		return
 	var point := hovered_point
 	if point.x < 0:
@@ -289,6 +289,6 @@ func _show_sample() -> void:
 		)
 	var sample := sample_at(point)
 	sample_label.text = (
-		"x %.2f · z %.2f м: %.3f %s\nЯчейка %.2f × %.2f м"
+		tr("x %.2f · z %.2f м: %.3f %s\nЯчейка %.2f × %.2f м")
 		% [point.x, point.y, sample.value, units, sample.dx, sample.dx]
 	)

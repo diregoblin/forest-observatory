@@ -1829,31 +1829,31 @@ func inspect(id: int) -> Dictionary:
 		return {}
 	var definition: ForestAnimalDefinition = definitions[species[id]]
 	var labels := {
-		"rest": "отдыхает",
-		"sleep": "спит",
-		"eat": "ест",
-		"root": "роет почву и кормится",
-		"seek_flow": "несёт древесину на шум воды",
-		"haul_lodge": "тащит ветви к хатке",
-		"build_lodge": "укладывает ветви в хатку",
-		"seek_wood": "идёт за древесиной",
-		"cut_wood": "грызёт дерево и отделяет ветви",
-		"strip_bark": "обгрызает кору и тонкие веточки с поваленной кроны",
-		"place_branch": "укладывает ветви",
-		"shelter": "в укрытии",
-		"seek_food": "ищет местный корм",
-		"seek_cover": "идёт в укрытие",
-		"explore": "обходит окрестности",
-		"survey": "осматривается и прислушивается",
-		"blocked": "проход затоплен или слишком крут",
-		"flee": "убегает от хищника",
-		"hunt": "преследует добычу",
-		"search_prey": "ищет добычу",
-		"dead": "погибла" if sexes[id] == 0 else "погиб"
+		"rest": tr("отдыхает"),
+		"sleep": tr("спит"),
+		"eat": tr("ест"),
+		"root": tr("роет почву и кормится"),
+		"seek_flow": tr("несёт древесину на шум воды"),
+		"haul_lodge": tr("тащит ветви к хатке"),
+		"build_lodge": tr("укладывает ветви в хатку"),
+		"seek_wood": tr("идёт за древесиной"),
+		"cut_wood": tr("грызёт дерево и отделяет ветви"),
+		"strip_bark": tr("обгрызает кору и тонкие веточки с поваленной кроны"),
+		"place_branch": tr("укладывает ветви"),
+		"shelter": tr("в укрытии"),
+		"seek_food": tr("ищет местный корм"),
+		"seek_cover": tr("идёт в укрытие"),
+		"explore": tr("обходит окрестности"),
+		"survey": tr("осматривается и прислушивается"),
+		"blocked": tr("проход затоплен или слишком крут"),
+		"flee": tr("убегает от хищника"),
+		"hunt": tr("преследует добычу"),
+		"search_prey": tr("ищет добычу"),
+		"dead": tr("погибла") if sexes[id] == 0 else tr("погиб")
 	}
-	var home_name := "семейная хатка" if _has_lodge(id) else definition.shelter_kind
+	var home_name := tr("семейная хатка") if _has_lodge(id) else tr(definition.shelter_kind)
 	var movement_note := (
-		"Сценарно %.2f м / биологические сутки, не скорость бега"
+		tr("Сценарно %.2f м / биологические сутки, не скорость бега")
 		% (definition.movement_m_biological_s * ForestClimate.DAY_S)
 	)
 	var distinctions := []
@@ -1861,7 +1861,7 @@ func inspect(id: int) -> Dictionary:
 		if life_records[id][rule.metric] >= rule.minimum:
 			distinctions.append({"title": rule.title, "reason": rule.reason})
 	var action_label: String = (
-		("плывёт · " if alive[id] and is_swimming(id) else "")
+		(tr("плывёт · ") if alive[id] and is_swimming(id) else "")
 		+ labels.get(actions[id], actions[id])
 	)
 	var report := {
@@ -1869,7 +1869,7 @@ func inspect(id: int) -> Dictionary:
 		"id": id,
 		"stable_id": id,
 		"species_id": definition.species_id,
-		"title": "%s #%d" % [definition.display_name, id],
+		"title": "%s #%d" % [tr(definition.display_name), id],
 		"subtitle": definition.latin_name,
 		"display_name": definition.display_name,
 		"latin_name": definition.latin_name,
@@ -1879,11 +1879,11 @@ func inspect(id: int) -> Dictionary:
 		"age_years": age_years[id],
 		"initial_age": born_at[id] < 0,
 		"alive": bool(alive[id]),
-		"sex_label": "самка" if sexes[id] == 0 else "самец",
+		"sex_label": tr("самка") if sexes[id] == 0 else tr("самец"),
 		"action_label": action_label,
 		"stage":
 		(
-			("детёныш" if age_years[id] * 365 < definition.maturity_days else "взрослая особь")
+			(tr("детёныш") if age_years[id] * 365 < definition.maturity_days else tr("взрослая особь"))
 			if alive[id]
 			else labels.dead
 		),
@@ -1900,68 +1900,68 @@ func inspect(id: int) -> Dictionary:
 		"movement_note": movement_note,
 		"initial_age_source":
 		(
-			"Начальный возраст задан сценарием; далее возрастает по общим биологическим часам"
+			tr("Начальный возраст задан сценарием; далее возрастает по общим биологическим часам")
 			if born_at[id] < 0
-			else "Родилась в наблюдаемом мире; возраст отсчитывается от рождения"
+			else tr("Родилась в наблюдаемом мире; возраст отсчитывается от рождения")
 		),
 		"details":
 		{
 			"Действие": action_label,
-			"Укрытие": "%s · покров %.0f %%" % [home_name, home_quality(id) * 100],
-			"Энергия": "%.0f кДж" % energy_kj[id],
-			"Суточный ритм": "Сон по солнечным часам; голод и опасность будят",
-			"Тревога": "Помнит угрозу" if alarm_remaining[id] > 0 else "Нет замеченной угрозы",
+			"Укрытие": tr("%s · покров %.0f %%") % [home_name, home_quality(id) * 100],
+			"Энергия": tr("%.0f кДж") % energy_kj[id],
+			"Суточный ритм": tr("Сон по солнечным часам; голод и опасность будят"),
+			"Тревога": tr("Помнит угрозу") if alarm_remaining[id] > 0 else tr("Нет замеченной угрозы"),
 			"Сигнал соседей":
-			"Насторожено" if heard_alarm_until_s[id] > elapsed_s else "Нет свежего крика",
+			tr("Насторожено") if heard_alarm_until_s[id] > elapsed_s else tr("Нет свежего крика"),
 			"Корм":
 			(
 				(
-					"Добыча #%d" % prey_targets[id]
+					tr("Добыча #%d") % prey_targets[id]
 					if prey_targets[id] >= 0
-					else "Местная добыча не замечена"
+					else tr("Местная добыча не замечена")
 				)
 				if definition.trophic_role == &"predator"
 				else (
-					"Растение #%d" % targets[id] if targets[id] >= 0 else "Местный корм не выбран"
+					tr("Растение #%d") % targets[id] if targets[id] >= 0 else tr("Местный корм не выбран")
 				)
 			),
 			"Шкала движения": movement_note,
 			"Порои":
 			(
 				(
-					"Нарушение покрова в местной ячейке: %.1f %%"
+					tr("Нарушение покрова в местной ячейке: %.1f %%")
 					% (100 * habitat.rooting[water.index_at(positions[id].x, positions[id].z)])
 				)
 				if habitat != null and definition.rooting_pressure_day > 0
-				else "Не роющий вид"
+				else tr("Не роющий вид")
 			),
 			"Возраст":
-			"Начальный возраст задан сценарием" if born_at[id] < 0 else "Родилась в симуляции",
-			"Пол": "самка" if sexes[id] == 0 else "самец",
+			tr("Начальный возраст задан сценарием") if born_at[id] < 0 else tr("Родилась в симуляции"),
+			"Пол": tr("самка") if sexes[id] == 0 else tr("самец"),
 			"Родители":
 			(
-				"Заданная исходная особь"
+				tr("Заданная исходная особь")
 				if mothers[id] < 0
-				else "#%d и #%d" % [mothers[id], fathers[id]]
+				else tr("#%d и #%d") % [mothers[id], fathers[id]]
 			),
 			"Выводок":
 			(
-				"До рождения %.1f биодня" % (gestation_remaining[id] / ForestClimate.DAY_S)
+				tr("До рождения %.1f биодня") % (gestation_remaining[id] / ForestClimate.DAY_S)
 				if gestation_remaining[id] > 0
-				else "Нет ожидаемого выводка"
+				else tr("Нет ожидаемого выводка")
 			),
 			"Удачные охоты": str(kills[id]),
 			"Кормовые места":
-			"%d / 4 помнятся; истощённые временно пропускаются" % known_food_sites[id].size(),
+			tr("%d / 4 помнятся; истощённые временно пропускаются") % known_food_sites[id].size(),
 			"Останки":
 			(
-				"%.4f кг C осталось на месте" % habitat.carcass_carbon(id)
+				tr("%.4f кг C осталось на месте") % habitat.carcass_carbon(id)
 				if habitat != null and not alive[id]
 				else "—"
 			),
 			"Дом":
 			(
-				"%s · %.1f м от дома · смен %d"
+				tr("%s · %.1f м от дома · смен %d")
 				% [
 					home_name,
 					positions[id].distance_to(home_positions[id]),
@@ -1969,17 +1969,17 @@ func inspect(id: int) -> Dictionary:
 				]
 			),
 			"Знакомый корм":
-			"Растение #%d" % food_memories[id] if food_memories[id] >= 0 else "Ещё не найден",
+			tr("Растение #%d") % food_memories[id] if food_memories[id] >= 0 else tr("Ещё не найден"),
 			"Память опасности":
-			"Избегает места встречи" if danger_until_s[id] > elapsed_s else "Нет свежей опасности"
+			tr("Избегает места встречи") if danger_until_s[id] > elapsed_s else tr("Нет свежей опасности")
 		},
 		"reproduction":
-		"Ресурсно-ограниченное" if definition.reproduction_enabled else "Отключено для этого вида"
+		tr("Ресурсно-ограниченное") if definition.reproduction_enabled else tr("Отключено для этого вида")
 	}
 	if definition.branch_work_interval_s > 0:
-		report.details["Постройки семьи"] = "Хатка: %d/%d связок · плотины: %d" % [lodge_bundles, LODGE_REQUIRED, dam_bundles]
-		report.details["Лесозаготовка"] = "%d деревьев повалено · %s" % [trees_felled,
-			"несёт связку (%.1f кг C)" % WOOD_BUNDLE_C if carried_wood.has(id) else "без груза"]
+		report.details["Постройки семьи"] = tr("Хатка: %d/%d связок · плотины: %d") % [lodge_bundles, LODGE_REQUIRED, dam_bundles]
+		report.details["Лесозаготовка"] = tr("%d деревьев повалено · %s") % [trees_felled,
+			tr("несёт связку (%.1f кг C)") % WOOD_BUNDLE_C if carried_wood.has(id) else tr("без груза")]
 	return report
 
 

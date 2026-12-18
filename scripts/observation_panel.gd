@@ -51,7 +51,7 @@ func _ready() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var close := Button.new()
 	close.text = "×"
-	close.tooltip_text = "Закрыть карточку"
+	close.tooltip_text = tr("Закрыть карточку")
 	close.pressed.connect(func(): close_requested.emit())
 	heading.add_child(close)
 	distinctions = _label(box, 15, Color(.90, .77, .46))
@@ -61,13 +61,13 @@ func _ready() -> void:
 	box.add_child(HSeparator.new())
 	description = _label(box, 15, Color(.84, .88, .78))
 	follow_toggle = CheckButton.new()
-	follow_toggle.text = "Следить"
-	follow_toggle.tooltip_text = "Сохраняет ракурс относительно животного. Движение камеры отменяет слежение."
+	follow_toggle.text = tr("Следить")
+	follow_toggle.tooltip_text = tr("Сохраняет ракурс относительно животного. Движение камеры отменяет слежение.")
 	follow_toggle.toggled.connect(func(value: bool): follow_requested.emit(value))
 	box.add_child(follow_toggle)
 	var more := CheckButton.new()
 	details_toggle = more
-	more.text = "Условия и состояние"
+	more.text = tr("Условия и состояние")
 	more.toggled.connect(
 		func(value: bool):
 			details.visible = value
@@ -111,22 +111,22 @@ func show_record(record: Dictionary, following := false) -> void:
 		displayed_identity = record_key
 	follow_toggle.visible = record.get("kind") == &"animal" and record.get("alive", false)
 	follow_toggle.set_pressed_no_signal(following and follow_toggle.visible)
-	title.text = str(
-		record.get("title", record.get("display_name", record.get("name", "Наблюдение")))
+	title.text = tr(
+		record.get("title", record.get("display_name", record.get("name", tr("Наблюдение"))))
 	)
 	var names: Array[String] = []
 	var reasons: Array[String] = []
 	for distinction in record.get("distinctions", []):
-		names.append(distinction.title)
-		reasons.append("%s: %s" % [distinction.title, distinction.reason])
+		names.append(tr(distinction.title))
+		reasons.append("%s: %s" % [tr(distinction.title), tr(distinction.reason)])
 	distinctions.visible = not names.is_empty()
 	distinctions.text = " · ".join(names)
 	distinctions.tooltip_text = "\n".join(reasons)
 	subtitle.text = str(record.get("subtitle", record.get("latin_name", "")))
 	var age: float = record.get("age_years", 0.0)
-	var age_text := "%.1f года" % age if age >= 1 else "%.0f дней" % (age * 365)
+	var age_text := tr("%.1f года") % age if age >= 1 else tr("%.0f дней") % (age * 365)
 	var animal: bool = record.get("kind") == &"animal"
-	details_toggle.text = "Сведения об особи" if animal else "Условия и состояние"
+	details_toggle.text = tr("Сведения об особи") if animal else tr("Условия и состояние")
 	if animal:
 		# Identity/age and current state have separate jobs. A dead individual
 		# has one terminal status, not a life stage + action + generic suffix.
@@ -147,11 +147,11 @@ func show_record(record: Dictionary, following := false) -> void:
 			else "%s · %s" % [record.get("stage", ""), age_text]
 		)
 		if record.get("initial_age", false):
-			state_label.text += "\nНачальный возраст задан сценарием"
+			state_label.text += tr("\nНачальный возраст задан сценарием")
 		# Plant/fungus stage already describes death when supplied by its model.
-		if not record.get("alive", true) and "погиб" not in state_label.text.to_lower():
-			state_label.text += " · погибло"
-	description.text = str(record.get("description", ""))
+		if not record.get("alive", true) and record.get("stage", "") != tr("погибло"):
+			state_label.text += tr(" · погибло")
+	description.text = tr(record.get("description", ""))
 	var lines: Array[String] = []
 	for key in record.get("details", {}):
 		if animal:
@@ -162,8 +162,8 @@ func show_record(record: Dictionary, following := false) -> void:
 				and key not in ["Возраст", "Пол", "Родители", "Удачные охоты", "Останки"]
 			):
 				continue  # No current hunger, routine, alarm or expected litter after death.
-		lines.append("%s: %s" % [key, record.details[key]])
+		lines.append("%s: %s" % [tr(key), record.details[key]])
 	if record.has("source_url") and not str(record.source_url).is_empty():
-		lines.append("Справка: %s" % record.source_url)
+		lines.append(tr("Справка: %s") % record.source_url)
 	details.text = "\n".join(lines)
 	_fit_content.call_deferred()

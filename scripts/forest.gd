@@ -187,7 +187,7 @@ func _ready() -> void:
 	add_child(soundscape)
 	soundscape.configure(camera, water_view, vegetation.wind, DisplayServer.get_name() != "headless")
 	add_child(speaker_marker)
-	speaker_marker.text = "♫ Динамик"
+	speaker_marker.text = tr("♫ Динамик")
 	speaker_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	speaker_marker.pixel_size = .008
 	speaker_marker.modulate = Color(.96, .77, .24)
@@ -211,10 +211,10 @@ func _ready() -> void:
 				camera.release_pointer()
 				camera.stop_following()
 	)
-	hud.style_button.text = "Вид · %s · F8" % painterly_style.mode_title()
+	hud.style_button.text = tr("Вид · %s · F8") % tr(painterly_style.mode_title())
 	hud.style_requested.connect(painterly_style.cycle_mode)
 	painterly_style.mode_changed.connect(
-		func(title: String): hud.style_button.text = "Вид · %s · F8" % title
+		func(title: String): hud.style_button.text = tr("Вид · %s · F8") % tr(title)
 	)
 	hud.rain_requested.connect(_toggle_rain)
 	hud.dam_requested.connect(_toggle_dam)
@@ -616,7 +616,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				var hit: Variant = _ground_hit(event.position, settings.extent)
 				if hit != null:
 					var k := water.index_at(hit.x, hit.z)
-					hud.notice("Промер · x %.0f, z %.0f м · глубина %.0f см" % [hit.x, hit.z, water.depth[k] * 100])
+					hud.notice(tr("Промер · x %.0f, z %.0f м · глубина %.0f см") % [hit.x, hit.z, water.depth[k] * 100])
 			_refresh_observation()
 		return
 	if not event is InputEventKey or not event.pressed or event.echo:
@@ -722,7 +722,7 @@ func _view(index: int) -> void:
 				animal_id = id
 				break
 		if animal_id < 0:
-			hud.notice("Живых животных этой группы сейчас нет")
+			hud.notice(tr("Живых животных этой группы сейчас нет"))
 			return
 		animal_view_cursors[definition_id] = animal_id
 		var height: float = animals.definitions[definition_id].selection_height_m
@@ -744,7 +744,7 @@ func _view(index: int) -> void:
 		if settings.floodplain_terraces:
 			var site: Vector2 = animals.lodge_position
 			camera.view_plot(site)
-			hud.notice("Семейная хатка · %d/%d связок" % [animals.lodge_bundles, animals.LODGE_REQUIRED])
+			hud.notice(tr("Семейная хатка · %d/%d связок") % [animals.lodge_bundles, animals.LODGE_REQUIRED])
 		else:
 			camera.view_spring()
 	else:
@@ -754,7 +754,7 @@ func _view(index: int) -> void:
 func _set_camera_walking(enabled: bool) -> void:
 	_finish_model_work(true)
 	if not camera.set_walking(enabled):
-		hud.notice("Здесь слишком глубоко для прогулки. Перейди на берег.")
+		hud.notice(tr("Здесь слишком глубоко для прогулки. Перейди на берег."))
 	else:
 		camera.stop_following()
 	_refresh_observation()
@@ -772,9 +772,9 @@ func _toggle_rain() -> void:
 	_refresh_hud()
 	hud.notice(
 		(
-			"Осадки включены до следующего погодного фронта."
+			tr("Осадки включены до следующего погодного фронта.")
 			if not precipitating
-			else "Осадки выключены до следующего погодного фронта. Ручей продолжает стекать."
+			else tr("Осадки выключены до следующего погодного фронта. Ручей продолжает стекать.")
 		)
 	)
 
@@ -792,19 +792,19 @@ func _toggle_beaver_speaker(screen_point: Vector2) -> void:
 	if water.speaker_face != ForestWatershed.NO_SPEAKER:
 		water.speaker_face = ForestWatershed.NO_SPEAKER
 		_refresh_beaver_speaker_marker()
-		hud.notice("Динамик убран. Остался только шум воды.")
+		hud.notice(tr("Динамик убран. Остался только шум воды."))
 		return
 	var hit: Variant = _ground_hit(screen_point, 12.0 if camera.walking else settings.extent * 1.5)
 	if hit == null:
-		hud.notice("Наведи курсор на землю в долине.")
+		hud.notice(tr("Наведи курсор на землю в долине."))
 		return
 	var face := water.nearest_internal_face(Vector2(hit.x, hit.z))
 	if face == ForestWatershed.NO_SPEAKER:
-		hud.notice("Динамик можно поставить только в пределах долины.")
+		hud.notice(tr("Динамик можно поставить только в пределах долины."))
 		return
 	water.speaker_face = face
 	_refresh_beaver_speaker_marker()
-	hud.notice("Динамик · x %.0f, z %.0f м · слышен бобрам в радиусе 18 м. L — убрать." % [
+	hud.notice(tr("Динамик · x %.0f, z %.0f м · слышен бобрам в радиусе 18 м. L — убрать.") % [
 		speaker_marker.position.x, speaker_marker.position.z])
 
 
@@ -824,9 +824,9 @@ func _toggle_dam() -> void:
 	_refresh_hud()
 	hud.notice(
 		(
-			"В русле появилась преграда. Наблюдаем верхний бьеф."
+			tr("В русле появилась преграда. Наблюдаем верхний бьеф.")
 			if barrier_enabled
-			else "Преграда убрана. Удержанная вода может уйти вниз."
+			else tr("Преграда убрана. Удержанная вода может уйти вниз.")
 		)
 	)
 
@@ -872,9 +872,9 @@ func _cycle_season() -> void:
 	_refresh_hud()
 	hud.notice(
 		(
-			"Просмотр сезона на паузе. T — следующий; после осени вернётся текущая дата."
+			tr("Просмотр сезона на паузе. T — следующий; после осени вернётся текущая дата.")
 			if season_preview != 0
-			else "Текущая дата возвращена. Запасы и возраст деревьев не менялись."
+			else tr("Текущая дата возвращена. Запасы и возраст деревьев не менялись.")
 		)
 	)
 
@@ -907,8 +907,8 @@ func _refresh_hud() -> void:
 	var lines := PackedStringArray()
 	for s in animals.definitions.size():
 		var d = animals.definitions[s]
-		lines.append("%s: %d" % [d.get_meta(&"population_label", d.display_name), counts[s]])
-	hud.animal_label.text = " · ".join(lines) + "\nРодилось: %d" % animals.births
+		lines.append("%s: %d" % [tr(d.get_meta(&"population_label", d.display_name)), counts[s]])
+	hud.animal_label.text = " · ".join(lines) + tr("\nРодилось: %d") % animals.births
 	_refresh_observation()
 
 
@@ -919,7 +919,7 @@ func _set_camera_follow(enabled: bool) -> void:
 		var selected := observation.selected
 		var id: int = selected.get("id", -1)
 		if selected.get("kind") != &"animal" or id < 0 or not animals.alive[id]:
-			hud.notice("Выбери живое животное мышью или через меню «Камера»")
+			hud.notice(tr("Выбери живое животное мышью или через меню «Камера»"))
 		else:
 			var shape := animals_view.display_shape(id)
 			if not shape.is_empty():
@@ -1358,9 +1358,9 @@ func _save_world() -> void:
 	var error := ForestSnapshotFile.write(_save_path(), _world_snapshot())
 	hud.notice(
 		(
-			"Мир сохранён: растения, почва, грибы и животные."
+			tr("Мир сохранён: растения, почва, грибы и животные.")
 			if error == OK
-			else "Не удалось сохранить мир: %s" % error_string(error)
+			else tr("Не удалось сохранить мир: %s") % error_string(error)
 		)
 	)
 
@@ -1372,9 +1372,9 @@ func _load_world() -> void:
 		hud.set_options_open(false)
 	hud.notice(
 		(
-			"Мир восстановлен. Продолжаем с того же состояния."
+			tr("Мир восстановлен. Продолжаем с того же состояния.")
 			if restored
-			else "Сохранение не найдено или несовместимо. Текущий мир не изменён."
+			else tr("Сохранение не найдено или несовместимо. Текущий мир не изменён.")
 		)
 	)
 
@@ -1411,7 +1411,7 @@ func _ecosystem_budget() -> PackedFloat64Array:
 func _toggle_frame_limit() -> void:
 	# Presentation only: never alter model steps, requested speed or saved worlds.
 	Engine.max_fps = 30 if Engine.max_fps == 60 else 60
-	hud.frame_limit_button.text = "Лимит кадров · %d FPS" % Engine.max_fps
+	hud.frame_limit_button.text = tr("Лимит кадров · %d FPS") % Engine.max_fps
 
 
 func _set_speed(value: float) -> void:
@@ -1862,14 +1862,14 @@ func _configure_game() -> void:
 				hud.set_paused(paused)
 	)
 	var world_options: VBoxContainer = hud.options_tabs.get_child(1).get_child(0)
-	hud._button(world_options, "Сохранить и в главное меню", _return_to_menu)
+	hud._button(world_options, tr("Сохранить и в главное меню"), _return_to_menu)
 	var help: VBoxContainer = hud.options_tabs.get_child(3).get_child(0)
-	hud._label(help, "ВОССТАНОВЛЕНИЕ", 12, Color(.70, .76, .60))
+	hud._label(help, tr("ВОССТАНОВЛЕНИЕ"), 12, Color(.70, .76, .60))
 	(
 		hud
 		. _label(
 			help,
-			"Выбери работу внизу и нажми на землю рядом с собой.\nПосадки и преграды доступны во время прогулки.\n«До следующего сезона» просчитывает изменения мира.\nТаймлапс можно остановить в любой момент.",
+			tr("Выбери работу внизу и нажми на землю рядом с собой.\nПосадки и преграды доступны во время прогулки.\n«До следующего сезона» просчитывает изменения мира.\nТаймлапс можно остановить в любой момент."),
 			15,
 			Color(.85, .89, .74)
 		)
@@ -1899,7 +1899,7 @@ func _return_to_menu() -> void:
 	# Opening the menu temporarily pauses; resume the actual fieldwork preference.
 	state.scene.paused = game_menu_was_paused
 	if ForestSnapshotFile.write(_save_path(), state) != OK:
-		hud.notice("Не удалось сохранить мир. Ты остаёшься в долине.")
+		hud.notice(tr("Не удалось сохранить мир. Ты остаёшься в долине."))
 		return
 	camera.release_pointer()
 	get_tree().remove_meta(&"forest_scenario")
@@ -1934,14 +1934,14 @@ func _ground_hit(screen_point: Vector2, reach_m := 12.0) -> Variant:
 
 func _apply_game_tool(screen_point: Vector2) -> void:
 	if not camera.walking:
-		hud.notice("Для работы на земле перейди к прогулке через меню «Камера».")
+		hud.notice(tr("Для работы на земле перейди к прогулке через меню «Камера»."))
 		return
 	if camera.moving:
 		return
 	_finish_model_work(true)
 	var hit: Variant = _ground_hit(screen_point)
 	if hit == null:
-		hud.notice("Выбери землю поближе.")
+		hud.notice(tr("Выбери землю поближе."))
 		return
 	var result := restoration.command(game_ui.tool, hit, game_ui.species)
 	groundcover.refresh()
@@ -2083,4 +2083,4 @@ func _cancel_timelapse() -> void:
 	_sync_restoration_views(true)
 	game_ui.set_timelapse(false)
 	game_ui.refresh()
-	hud.notice("Можно вернуться к работе и осмотреть изменения.")
+	hud.notice(tr("Можно вернуться к работе и осмотреть изменения."))

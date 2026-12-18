@@ -38,6 +38,7 @@ CHECKS = (
     script("beaver_world", 100, "--floodplain", log="beaver-world-regression",
            reports=("beaver-world-floodplain-check",)),
     script("floodplain_entry", 60, log="beaver-entry", reports=(), marker="FLOODPLAIN_ENTRY passed"),
+    script("language", 60, reports=(), marker="LANGUAGE passed"),
     script("model_commands", 30, reports=(), marker="MODEL_COMMANDS passed"),
     script("spring", 45),
     script("water", 90),
