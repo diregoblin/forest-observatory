@@ -14,6 +14,7 @@ var shadows_enabled := true
 var clouds: ForestCloudField
 var source_texture: ImageTexture
 var rain_mask: ImageTexture
+var liquid_image: Image
 var liquid_rain_mask: ImageTexture
 var cloud_offset := Vector2.ZERO
 var cover_texture: ImageTexture
@@ -32,9 +33,8 @@ func configure(world_extent: float, source: ForestCloudField = null) -> void:
 	rain_mask = ImageTexture.create_from_image(
 		ForestFieldTexture.image(clouds.weights({}), clouds.settings.water_resolution)
 	)
-	liquid_rain_mask = ImageTexture.create_from_image(
-		ForestFieldTexture.image(clouds.weights({}, {}, true), clouds.settings.water_resolution)
-	)
+	liquid_image = ForestFieldTexture.image(clouds.weights({}, {}, true), clouds.settings.water_resolution)
+	liquid_rain_mask = ImageTexture.create_from_image(liquid_image)
 	var cover_image := Image.create(
 		clouds.settings.weather_resolution,
 		clouds.settings.weather_resolution,
@@ -109,11 +109,10 @@ func submit(climate: Dictionary, sun_direction: Vector3) -> void:
 	rain_mask.update(
 		ForestFieldTexture.image(clouds.weights(climate, fields), clouds.settings.water_resolution)
 	)
-	liquid_rain_mask.update(
-		ForestFieldTexture.image(
-			clouds.weights(climate, fields, true), clouds.settings.water_resolution
-		)
+	liquid_image = ForestFieldTexture.image(
+		clouds.weights(climate, fields, true), clouds.settings.water_resolution
 	)
+	liquid_rain_mask.update(liquid_image)
 	if not enabled:
 		visible = false
 		field.render_target_update_mode = SubViewport.UPDATE_DISABLED

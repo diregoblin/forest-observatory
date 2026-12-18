@@ -6,6 +6,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_check_card_axes()
 	var settings: ForestSettings = load("res://data/forest.tres")
 	var records := []
 	for definition in settings.plants:
@@ -77,3 +78,24 @@ func _run() -> void:
 	)
 	print("HERB_GEOMETRY_CHECK PASS ", JSON.stringify(records))
 	quit()
+
+
+static func _check_card_axes() -> void:
+	# Two identical blades at right angles must retain their length and
+	# width; the fold depth is a fraction of width, not of blade length.
+	var d := ForestPlantDefinition.new()
+	var m := ForestPlantModule.new()
+	m.mesh = QuadMesh.new()
+	m.foliage = true
+	m.shape = "leaf_card"
+	m.scale_start = Vector3(.02, 1, 1)
+	m.count = 2
+	m.turn = PI / 2
+	m.card_curve = 0
+	m.card_fold = .14
+	d.modules.append(m)
+	for low in [false, true]:
+		var bounds := ForestPlantMeshBuilder.build(d, low).get_aabb()
+		print("CARD_AXES ", bounds)
+		assert(absf(bounds.size.x - 1.01) < .001 and absf(bounds.size.z - 1.01) < .001)
+		assert(absf(bounds.position.y + .0014) < .0001)

@@ -64,6 +64,9 @@ uniform bool soil_layer_enabled = false;
 uniform bool bank_relief_enabled = false;
 uniform highp sampler2D bank_water_current : filter_linear, repeat_disable;
 uniform highp sampler2D bank_water_previous : filter_linear, repeat_disable;
+uniform bool shore_enabled = false;
+uniform highp sampler2D bank_bed : filter_linear, repeat_disable;
+#include "res://shaders/shore_stage.gdshaderinc"
 uniform float bank_water_blend = 1.0;
 
 // Defined Constants
@@ -621,6 +624,23 @@ void fragment() {
 		ALBEDO = mix(ALBEDO, leaf_tint, litter_mask * .7);
 		turf_weight *= 1.0 - litter_mask * .7;
 		ALBEDO *= mix(1.0,.64,wet);
+		// Coarse sand, pebble bars and a damp margin following the exact same
+		// interpolated stage as the river. This is not another soil reservoir.
+		float nearby = 1.0 - smoothstep(18.0, 48.0, length(v_vertex - v_camera_pos));
+		if (shore_enabled && nearby > .001) {
+			float sand = max(site.a, bank_exposure) * nearby;
+			float grit = surface_noise(v_vertex.xz * 3.4 + grass_noise);
+			float gravel = smoothstep(.52,.74,grit*.6 + fine*.4);
+			vec3 stone = mix(vec3(.09,.073,.055),vec3(.32,.30,.23),smoothstep(.60,.78,fine));
+			ALBEDO *= 1.0 + sand * (.38*(grit-.5) + .24*(fine-.5) - .14);
+			ALBEDO = mix(ALBEDO, stone, gravel * sand * .78);
+			vec2 stage = shore_stage(eco_uv, bank_water_previous, bank_water_current, bank_bed, bank_water_blend);
+			float freeboard = v_vertex.y - stage.x - .045;
+			float fringe = smoothstep(.001,.06,stage.y) * nearby
+				* (1.0 - smoothstep(.01, .19, freeboard + .09*(grit-.5) + .05*(fine-.5)));
+			ALBEDO *= mix(vec3(1),vec3(.41,.43,.46),fringe);
+			roughness = mix(roughness,.37,fringe);
+		}
 		roughness = mix(roughness,.52,wet);
 	}
 

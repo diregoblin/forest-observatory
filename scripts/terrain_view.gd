@@ -20,6 +20,12 @@ const BANK_MAX_OFFSET_M := .04
 func configure_bank_display(water_view: ForestWaterView) -> void:
 	# Read submitted display textures only, including while the model worker runs.
 	bank_water_view = water_view
+	var display := water_view.material_override
+	material.set_shader_param("bank_water_current", water_view.depth_texture)
+	material.set_shader_param("bank_water_previous", water_view.previous_texture)
+	material.set_shader_param("bank_bed", display.get_shader_parameter("bed_map"))
+	material.set_shader_param("shore_enabled", true)
+	sync_bank_water()
 
 
 func set_bank_relief_enabled(enabled: bool) -> void:
@@ -38,13 +44,9 @@ func set_bank_relief_enabled(enabled: bool) -> void:
 
 
 func sync_bank_water() -> void:
-	if not bank_relief_enabled or bank_water_view == null:
+	if bank_water_view == null:
 		return
 	var display := bank_water_view.material_override
-	material.set_shader_param("bank_water_current", display.get_shader_parameter("depth_map"))
-	material.set_shader_param(
-		"bank_water_previous", display.get_shader_parameter("previous_depth_map")
-	)
 	material.set_shader_param("bank_water_blend", display.get_shader_parameter("display_alpha"))
 
 

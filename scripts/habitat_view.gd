@@ -21,6 +21,8 @@ var cut_stumps := MultiMeshInstance3D.new()
 var rootplates := MultiMeshInstance3D.new()
 var sound := AudioStreamPlayer3D.new()
 var chirp: AudioStreamWAV
+var phrases: Array[AudioStreamWAV] = []
+var phrase_index := 0
 var rustle: AudioStreamWAV
 var last_sound_s := -10.0
 var last_seen_positions := PackedVector3Array()
@@ -94,8 +96,29 @@ func configure(model: ForestHabitat, camera: Camera3D, ground: Terrain3D = null)
 	stump.height = .43
 	stump.radial_segments = 9
 	_batch(cut_stumps, stump, 256, Color(.58, .38, .19))
-	chirp = _tone(true)
-	rustle = _tone(false)
+	# Whistles in pairs or triplets. Time, length, start/end and arch (Hz).
+	for phrase in [
+		[
+			[.0, .17, 1820, 2240, 470],
+			[.22, .11, 2480, 1730, 210],
+			[.46, .17, 1800, 2320, 485],
+			[.69, .11, 2490, 1710, 200],
+		],
+		[
+			[.0, .1, 2620, 1960, 160],
+			[.13, .1, 2670, 1890, 180],
+			[.26, .09, 2490, 1740, 205],
+			[.55, .21, 1540, 2280, -260],
+		],
+		[
+			[.0, .22, 1580, 1430, 440],
+			[.34, .23, 1570, 1460, 470],
+			[.68, .2, 1640, 1430, 460],
+		],
+	]:
+		phrases.append(_phrase(phrase))
+	chirp = phrases[0]
+	rustle = preload("res://art/sound/litter0.wav")
 	sound.max_distance = 45
 	sound.unit_size = 6
 	sound.volume_db = -17
@@ -321,6 +344,11 @@ func _sounds(climate: Dictionary) -> void:
 		if not singing and not moved:
 			continue
 		sound.position = a.positions[id] + Vector3.UP * (1.8 if singing else .1)
+		if singing:
+			chirp = phrases[phrase_index % phrases.size()]
+			phrase_index += 1
+		sound.volume_db = -15 if singing else -29
+		sound.pitch_scale = (1.0 + .037 * sin(id * 8.1)) if singing else 1.27
 		sound.stream = chirp if singing else rustle
 		sound.play()
 		last_sound_s = elapsed
@@ -383,26 +411,22 @@ static func _alarm_tone() -> AudioStreamWAV:
 	return clip
 
 
-func _tone(bird: bool) -> AudioStreamWAV:
-	var stream := AudioStreamWAV.new()
-	stream.mix_rate = 22050
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	var samples := PackedByteArray()
-	var duration := .7 if bird else .18
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 3401
-	for i in int(duration * stream.mix_rate):
-		var t := float(i) / stream.mix_rate
-		var envelope := pow(sin(PI * t / duration), 2)
-		var signal_value: float
-		if bird:
-			signal_value = (
-				sin(TAU * (1800 * t + 900 * t * t + .5 * sin(45 * t))) * maxf(0, sin(t * 32)) * .17
-			)
-		else:
-			signal_value = rng.randf_range(-1, 1) * .10 + sin(t * 800) * .025
-		var sample := int(clampf(signal_value * envelope, -1, 1) * 32767)
-		samples.append(sample & 255)
-		samples.append((sample >> 8) & 255)
-	stream.data = samples
-	return stream
+static func _phrase(notes: Array) -> AudioStreamWAV:
+	var clip := AudioStreamWAV.new()
+	clip.mix_rate = 24000
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	var data := PackedByteArray()
+	data.resize(2 * clip.mix_rate)
+	for note in notes:
+		var phase := 0.0
+		var count := int(note[1] * clip.mix_rate)
+		for i in count:
+			var u := float(i) / count
+			var t := float(i) / clip.mix_rate
+			var frequency := lerpf(note[2], note[3], u) + float(note[4]) * sin(PI * u)
+			phase += TAU * (frequency + 42 * sin(TAU * 32 * t) * u) / clip.mix_rate
+			var envelope := smoothstep(0, .09, u) * (1 - smoothstep(.43, 1, u))
+			var voice := sin(phase) + .14 * sin(phase * 2) + .04 * sin(phase * 3)
+			data.encode_s16(2 * (int(note[0] * clip.mix_rate) + i), int(6550 * voice * envelope))
+	clip.data = data
+	return clip

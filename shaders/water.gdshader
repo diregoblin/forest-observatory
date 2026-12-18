@@ -2,12 +2,16 @@ shader_type spatial;
 #include "res://shaders/wind_velocity.gdshaderinc"
 uniform vec2 ripple_offset_m = vec2(0);
 uniform float ripple_time_s = 0.0;
+const int WAKE_COUNT = 12;
+uniform vec3 wakes[WAKE_COUNT];
 uniform float rainfall = 0.0;
 uniform sampler2D rain_mask : filter_linear, repeat_disable;
 uniform bool spatial_rain = false;
 uniform float weather_time = 0.0;
 render_mode cull_disabled;
 varying vec3 world_pos;
+uniform sampler2D flow_map : filter_linear, repeat_disable;
+uniform sampler2D previous_flow_map : filter_linear, repeat_disable;
 uniform sampler2D depth_map : filter_linear, repeat_disable;
 uniform sampler2D previous_depth_map : filter_linear, repeat_disable;
 uniform sampler2D bed_map : filter_linear, repeat_disable;
@@ -60,31 +64,9 @@ vec3 rain_detail(vec2 p, float footprint) {
 	return vec3(slope, rings);
 }
 
-float display_depth(vec2 uv) {
-	return mix(textureLod(previous_depth_map, uv, 0.0).r,
-		textureLod(depth_map, uv, 0.0).r, display_alpha);
-}
-// Positive bilinear weights preserve a flat lake and cannot overshoot wet stages.
-// Dry cell beds never pull the free surface up a bank. This is reconstruction,
-// not additional physical resolution or additional water in the solver ledger.
+#include "res://shaders/shore_stage.gdshaderinc"
 vec2 stage_at(vec2 p) {
-	vec2 size = vec2(textureSize(depth_map, 0));
-	vec2 q = p / world_extent * size - 0.5;
-	vec2 cell = floor(q);
-	vec2 f = fract(q);
-	float stage = 0.0;
-	float support = 0.0;
-	for (int j = 0; j < 2; j++) {
-		for (int i = 0; i < 2; i++) {
-			vec2 uv = (cell + vec2(float(i), float(j)) + 0.5) / size;
-			float d = display_depth(uv);
-			float w = (i == 0 ? 1.0-f.x : f.x) * (j == 0 ? 1.0-f.y : f.y);
-			w *= step(0.001, d);
-			stage += w * (textureLod(bed_map, uv, 0.0).r + d);
-			support += w;
-		}
-	}
-	return vec2(stage / max(support, 0.000001), support);
+	return shore_stage(p / world_extent, previous_depth_map, depth_map, bed_map, display_alpha);
 }
 float ground_at(vec2 p) {
 	vec2 size = vec2(textureSize(ground_map, 0));
@@ -96,6 +78,15 @@ void vertex() {
 	VERTEX.y = (stage.y > 0.00001 ? stage.x : ground_at(world_pos.xz)) + .045;
 	world_pos.y = VERTEX.y;
 }
+// Two half-cycle-offset travel phases. A patch fades out before its UVs
+// reset, so the flow never stretches the texture indefinitely on a bend.
+vec3 stream_patch(vec2 p, vec2 drift, float phase) {
+	vec2 q = p - drift * (phase - .5) * 1.9;
+	vec3 a = water_field(q * 2.3);
+	vec3 b = water_field(q * 5.4 + a.z * .58);
+	return vec3(a.xy * .55 + b.xy * .45, a.z * .52 + b.z * .48);
+}
+
 void fragment() {
 	vec2 stage = stage_at(world_pos.xz);
 	float depth = stage.x - ground_at(world_pos.xz);
@@ -127,16 +118,48 @@ void fragment() {
 	vec2 slope = direction*wind_slope.x*1.5 + across*wind_slope.y*.65;
 	vec3 rain = vec3(0);
 	float local_rain = rainfall;
-	if (spatial_rain) { local_rain = texture(rain_mask, p / world_extent).r; }
+	if (spatial_rain) { local_rain = texture(rain_mask, world_pos.xz / world_extent).r; }
 	float rain_visibility = local_rain * (1.0-smoothstep(.035,.14,footprint));
-	if (rain_visibility > .001) { rain = rain_detail(p, footprint) * rain_visibility; }
-	float glint = smoothstep(.45,.85,ripple);
-	// Soft mineral/vegetal palette shared with the banks; water is not metal.
-	vec3 shallow = vec3(.135,.245,.195);
-	vec3 deep = vec3(.055,.15,.16);
-	ALBEDO = mix(shallow,deep,smoothstep(.04,1.5,depth)) + glint*.018 + rain.z*.035;
-	ROUGHNESS = .34 + .06*ripple;
-	METALLIC = 0.0;
-	NORMAL_MAP = vec3(vec2(.5) + slope*.045 + rain.xy*.035, 1.0);
-	NORMAL_MAP_DEPTH = .7;
+	if (rain_visibility > .001) { rain = rain_detail(world_pos.xz, footprint) * rain_visibility; }
+	vec2 uv = world_pos.xz / world_extent;
+	vec4 flow = mix(texture(previous_flow_map, uv), texture(flow_map, uv), display_alpha);
+	float current = smoothstep(.02, .75, length(flow.xy));
+	float energy = smoothstep(.00012, .018, flow.b + flow.a);
+	float near = 1.0 - smoothstep(.06, .29, footprint);
+	float white = 0.0;
+	float gravel = 0.0;
+	if (near > .001) {
+		float phase = fract(ripple_time_s / 1.9);
+		vec3 eddy = mix(stream_patch(world_pos.xz, flow.xy, phase),
+			stream_patch(world_pos.xz, flow.xy, fract(phase + .5)), abs(2.0 * phase - 1.0));
+		slope += eddy.xy * current * near * .65;
+		// Broken ribbons of froth; never light up a stagnant pond.
+		float edge = 1.0 - smoothstep(.035, .14, depth);
+		white = near * smoothstep(.65, .78, eddy.z) * (energy + current * edge * .55);
+		gravel = near * (water_field(world_pos.xz * 6.8).z - .5);
+	}
+	// Short lived paired wavelets where the observer actually waded.
+	if (near > .001 && ripple_time_s - wakes[WAKE_COUNT-1].z < 1.4) {
+		for (int i = 0; i < WAKE_COUNT; i++) {
+			float age = ripple_time_s - wakes[i].z;
+			if (age <= 0.0 || age >= 1.4) continue;
+			vec2 v = world_pos.xz - wakes[i].xy - flow.xy * age * .45;
+			float r = length(v) + .035 * ripple + .024 * gravel;
+			float x = (r - .085 - age * .73) / max(.029, footprint);
+			float ring = (exp(-x*x) - .55 * exp(-(x+2.5)*(x+2.5)))
+				* near * (1.0 - smoothstep(.1, 1.4, age));
+			slope += v / max(length(v),.001) * ring * .71;
+			white += .18 * max(0.0, ring);
+		}
+	}
+	// Silt and gravel under a cool absorbing layer. Reflect the actual bank
+	// and sky through Forward+ rather than brightening open water at night.
+	vec3 shallows = vec3(.205,.178,.094) * (1.0 + gravel * .7);
+	vec3 deep = vec3(.008,.047,.042);
+	vec3 tint = mix(shallows, deep, 1.0 - exp(-depth * 8.5));
+	ALBEDO = mix(tint, vec3(.58,.72,.65), clamp(white + rain.z*.22, 0.0, 1.0));
+	ROUGHNESS = .105 + .04*ripple + .17*white + .05*current;
+	SPECULAR = .78;
+	NORMAL_MAP = vec3(vec2(.5) + slope*.18 + rain.xy*.24, 1.0);
+	NORMAL_MAP_DEPTH = .8;
 }

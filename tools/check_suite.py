@@ -42,6 +42,7 @@ CHECKS = (
     script("spring", 45),
     script("water", 90),
     script("water_chunks", 30),
+    script("soundscape", 30, reports=(), marker="SOUNDSCAPE passed"),
     script("native_plant_light", 45),
     script("native_plant_physiology", 45),
     script("native_animal_queries", 45),

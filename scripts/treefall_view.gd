@@ -12,8 +12,8 @@ var emitted := []
 
 func configure(camera: Camera3D) -> void:
 	observer = camera
-	crack = sound(false)
-	impact = sound(true)
+	crack = preload("res://art/sound/crack.wav")
+	impact = preload("res://art/sound/impact.wav")
 	for index in 8:
 		var player := AudioStreamPlayer3D.new()
 		player.max_distance = 200
@@ -120,37 +120,3 @@ func _emit(id: int, hit: bool, point: Vector3) -> void:
 	chosen.stream = impact if hit else crack
 	chosen.pitch_scale = .92 + float(id % 13) * .013
 	chosen.play()
-
-
-static func sound(hit: bool) -> AudioStreamWAV:
-	var rate := 22050
-	var seconds := 1.4 if hit else 1.05
-	var count := int(rate * seconds)
-	var bytes := PackedByteArray()
-	bytes.resize(count * 2)
-	var random := RandomNumberGenerator.new()
-	random.seed = 8507 if hit else 12031
-	var low := 0.0
-	for i in count:
-		var t := float(i) / rate
-		var noise := random.randf_range(-1, 1)
-		low = lerpf(low, noise, .08 if hit else .23)
-		var value := 0.0
-		if hit:
-			var envelope := (1 - exp(-t * 240)) * exp(-t * 4.2)
-			value = (low * 1.2 + sin(t * TAU * 63) * .22 + noise * .15) * envelope
-		else:
-			# A dry series of short wood fractures over a strained low creak.
-			var pulses := 0.0
-			for onset in [.02, .19, .31, .56, .78]:
-				if t >= onset:
-					pulses += exp(-(t - onset) * 65)
-			value = (
-				noise * pulses * .38 + low * .15 * sin(t * TAU * (150 + 70 * t)) * (1 - t / seconds)
-			)
-		bytes.encode_s16(i * 2, int(clampf(value, -.95, .95) * 32767))
-	var wav := AudioStreamWAV.new()
-	wav.mix_rate = rate
-	wav.format = AudioStreamWAV.FORMAT_16_BITS
-	wav.data = bytes
-	return wav

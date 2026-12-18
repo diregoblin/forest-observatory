@@ -18,6 +18,7 @@ uniform bool tree_enabled = false;
 uniform vec4 autumn_color : source_color = vec4(.95, .62, .12, 1);
 varying vec4 tree_state;
 varying float leaf_part;
+varying float leaf_break;
 varying float world_up_normal;
 varying vec3 local_position;
 
@@ -66,10 +67,23 @@ void fragment() {
 	// Broad, mesh-anchored leaf clusters. No screen noise or frame-random dithering.
 	float cluster = sin(local_position.x * 2.1 + sin(local_position.z * 1.7))
 		* sin(local_position.y * 2.3 + local_position.z * .9);
-	float fleck = smoothstep(.1, .4, cluster) - .45;
+	// Groups of lit leaves rather than a smooth plastic ball at canopy mips.
+	// Anchor both scales to the branch, fade unresolved detail with distance.
+	vec3 q = local_position * 5.3 + vec3(2.1, -1.7, .6);
+	float broken = sin(q.x + sin(q.z)) * sin(q.y + cos(q.x*.7)) * cos(q.z + sin(q.y));
+	float fade = 1.0 - smoothstep(.055, .33, length(fwidth(local_position)));
+	leaf_break = (smoothstep(-.23,.35,cluster*.72 + broken*.84) - .45) * fade;
+	float fleck = (smoothstep(.1,.4,cluster) - .45) * .32 + leaf_break;
 	if (component_tag < .5 && canopy_level < .5) { tint = forest_surface(tint,local_position,tree_enabled,leaf_part,world_up_normal); }
 	if (tree_enabled && leaf_part < .5 && component_tag < .5) {tint=canopy_bark(tint,local_position);}
-	ALBEDO = base_color.rgb * tint * (1.0 + .20 * fleck * leaf_part);
+	ALBEDO = base_color.rgb * tint * (1.0 + .39 * fleck * leaf_part);
+	if (tree_enabled && component_tag < .5) {
+		float crown = smoothstep(-.6,.75,world_up_normal);
+		ALBEDO *= mix(vec3(.70,.85,.95),vec3(1.32,1.25,.91),crown * leaf_part);
+		if (leaf_part < .5) {
+			ALBEDO *= mix(vec3(.54,.57,.52),vec3(1.14,1.06,.96),smoothstep(.0,1.3,local_position.y));
+		}
+	}
 	float snow = snow_load * smoothstep(.1, .7, world_up_normal) * (leaf_part > .5 ? 1.0 : .3);
 	ALBEDO = mix(ALBEDO, vec3(.85,.9,.93), snow);
 	ROUGHNESS = 1.0;
@@ -84,5 +98,11 @@ void light() {
 		+ .40 * smoothstep(.72 - feather, .72 + feather, ndl);
 	vec3 response = canopy_enabled && canopy_level > 2.5 ? canopy_card_light(dot(NORMAL,LIGHT)) :
 		(canopy_enabled && canopy_level > .5 ? canopy_light(dot(NORMAL,LIGHT)) : vec3(bands));
+	if (tree_enabled && leaf_part > .5 && component_tag < .5) {
+		float rim = 1.0 - max(dot(NORMAL,VIEW),0.0);
+		float through = pow(max(dot(-VIEW,LIGHT), 0.0), 3.0);
+		float scatter = (.13 + .52*through) * smoothstep(.36,.97,rim);
+		response += vec3(1.45,1.24,.54) * (1.0 + leaf_break) * scatter;
+	}
 	DIFFUSE_LIGHT += response * ATTENUATION * LIGHT_COLOR / PI;
 }

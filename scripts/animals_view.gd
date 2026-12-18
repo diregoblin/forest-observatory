@@ -33,6 +33,7 @@ var motion_bounds: Array[Dictionary] = []
 var display_bounds_cache := {}
 var captured_frame := {}
 var displayed_heights := {}
+var displayed_swimmers := {}
 # Optional, submitted CPU water images only (safe while the coupled worker is busy).
 var display_water_stage: Callable
 
@@ -348,6 +349,7 @@ func advance_display(frame: Dictionary, alpha: float, smooth_turns := false) -> 
 	# No model reads here: safe even while the worker rewrites arrays/paths.
 	displayed_transforms.clear()
 	displayed_heights.clear()
+	displayed_swimmers.clear()
 	last_gpu_writes = 0
 	var parent_transform := global_transform if is_inside_tree() else transform
 	for id in batches.size():
@@ -381,6 +383,8 @@ func advance_display(frame: Dictionary, alpha: float, smooth_turns := false) -> 
 			# The 4 m solver cells are not steps in the visible water. Reconstruct
 			# the same smooth stage as the shader, without raising anyone on a dry bank.
 			origin.y = maxf(floor_y, stage.x - body.swim_draft) if stage.y >= .001 else floor_y
+			if body.alive and stage.y >= .001 and stage.x - floor_y > .035:
+				displayed_swimmers[id] = parent_transform * origin
 		var submitted := Transform3D(basis, origin)
 		if submitted_transforms.get(id) != submitted:
 			multi.set_instance_transform(0, submitted)

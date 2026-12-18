@@ -2,6 +2,13 @@ class_name ForestWaterView
 extends MeshInstance3D
 
 ## Read-only adapter: fields -> textures. No water or intervention rules here.
+const RiverField := preload("res://scripts/river_field.gd")
+const WAKE_COUNT := 12
+var wakes := PackedVector3Array()
+var last_swim := {}
+var river: RiverField
+var flow_texture: ImageTexture
+var previous_flow_texture: ImageTexture
 var depth_texture: ImageTexture
 var previous_texture: ImageTexture
 var current_image: Image
@@ -38,6 +45,7 @@ func configure(water: ForestWatershed) -> void:
 	var material := ShaderMaterial.new()
 	material.shader = load("res://shaders/water.gdshader")
 	material.set_shader_parameter("world_extent", model.landscape.settings.extent)
+	material.set_shader_parameter("ripple_time_s", 0.0)
 	bed_image = _image(model.bed)
 	material.set_shader_parameter("bed_map", ImageTexture.create_from_image(bed_image))
 	# Terrain3D samples ground at grid corners; hydro samples cell centres.
@@ -60,10 +68,16 @@ func configure(water: ForestWatershed) -> void:
 	previous_image = current_image
 	depth_texture = ImageTexture.create_from_image(current_image)
 	previous_texture = _texture(model.depth)
+	river = RiverField.new(model)
+	flow_texture = ImageTexture.create_from_image(river.image())
+	previous_flow_texture = ImageTexture.create_from_image(river.image())
+	material.set_shader_parameter("flow_map", flow_texture)
+	material.set_shader_parameter("previous_flow_map", previous_flow_texture)
 	material.set_shader_parameter("depth_map", depth_texture)
 	material.set_shader_parameter("previous_depth_map", previous_texture)
 	material.set_shader_parameter("display_alpha", 1.0)
 	material_override = material
+	clear_wakes()
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for z in chunk_grid:
 		for x in chunk_grid:
@@ -127,7 +141,17 @@ func refresh(immediate := false) -> void:
 	)
 	previous_texture.update(previous_image)
 	current_image = _image(model.depth)
+	# Swap texture handles; retain the last two committed flow fields on the GPU.
+	var recycled := previous_flow_texture
+	previous_flow_texture = flow_texture
+	flow_texture = recycled
+	river = RiverField.new(model)
+	var flow := river.image()
+	flow_texture.update(flow)
+	material_override.set_shader_parameter("flow_map", flow_texture)
+	material_override.set_shader_parameter("previous_flow_map", previous_flow_texture)
 	if immediate:
+		previous_flow_texture.update(flow)
 		previous_image = current_image
 		previous_texture.update(previous_image)
 		pixels = current_image.get_data().to_float32_array()
@@ -189,3 +213,36 @@ func refresh_ground() -> void:
 	if terrain != null and terrain.ground_image != null:
 		var ground_texture: ImageTexture = material_override.get_shader_parameter("ground_map")
 		ground_texture.update(terrain.ground_image)
+
+
+func clear_wakes() -> void:
+	last_swim.clear()
+	wakes.resize(WAKE_COUNT)
+	wakes.fill(Vector3(0, 0, -10))
+	material_override.set_shader_parameter("wakes", wakes)
+
+
+func wake(point: Vector3) -> void:
+	var now: float = material_override.get_shader_parameter("ripple_time_s")
+	wakes.remove_at(0)
+	wakes.append(Vector3(point.x, point.z, now))
+	material_override.set_shader_parameter("wakes", wakes)
+
+
+func track_swimmers(displayed: Dictionary, eye: Vector3) -> void:
+	# Emit from displayed motion, including the frames between committed ticks.
+	# No streak across a teleport, a dry gap or an interrupted swim.
+	for id in last_swim.keys():
+		if not displayed.has(id):
+			last_swim.erase(id)
+	for id in displayed:
+		var point: Vector3 = displayed[id]
+		if eye.distance_squared_to(point) > 25 * 25:
+			last_swim.erase(id)
+			continue
+		var start: Vector3 = last_swim.get(id, point)
+		var offset := Vector2(point.x - start.x, point.z - start.z).length()
+		if not last_swim.has(id) or offset >= .22:
+			last_swim[id] = point
+			if offset >= .22 and offset < 1.5:
+				wake(point)

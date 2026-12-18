@@ -2,6 +2,7 @@ extends Control
 
 const SCENARIOS := ["valley", "wasteland", "floodplain"]
 
+var background: TextureRect
 var choice: OptionButton
 var description: Label
 var start_button: Button
@@ -32,40 +33,29 @@ func _ready() -> void:
 	Engine.max_fps = 30
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var background := TextureRect.new()
-	var source: Texture2D = load("res://art/menu/valley.png")
-	var backdrop := AtlasTexture.new()
-	backdrop.atlas = source
-	# Keep the landscape portion of the reference capture, outside its baked HUD.
-	backdrop.region = Rect2(
-		0, source.get_height() * .15, source.get_width(), source.get_height() * .7
-	)
-	background.texture = backdrop
+	background = TextureRect.new()
+	var shade := ShaderMaterial.new()
+	shade.shader = preload("res://shaders/menu_landscape.gdshader")
+	background.material = shade
+	background.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shade := ColorRect.new()
-	shade.color = Color(.025, .055, .04, .83)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(shade)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel := VBoxContainer.new()
-	panel.custom_minimum_size.x = 480
-	panel.add_theme_constant_override("separation", 18)
-	center.add_child(panel)
+	panel.custom_minimum_size.x = 436
+	panel.add_theme_constant_override("separation", 16)
+	add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	panel.position.x = 96
 	var title := Label.new()
-	title.text = "Лесная обсерватория"
-	title.add_theme_font_size_override("font_size", 34)
+	title.text = "Лесная\nобсерватория"
+	title.add_theme_font_size_override("font_size", 56)
+	title.add_theme_constant_override("line_spacing", -12)
+	title.add_theme_color_override("font_color", Color("fff4d9"))
 	panel.add_child(title)
-	var subtitle := Label.new()
-	subtitle.text = "Вода, земля и время"
-	subtitle.modulate = Color(.78, .85, .70)
-	panel.add_child(subtitle)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 20
 	panel.add_child(gap)
@@ -73,48 +63,81 @@ func _ready() -> void:
 		choice.add_item(ForestScenarios.title(id))
 	scenario = get_tree().get_meta(&"forest_last_scenario", "wasteland")
 	choice.select(maxi(0, SCENARIOS.find(scenario)))
-	choice.custom_minimum_size.y = 44
+	choice.custom_minimum_size.y = 54
+	_style(choice, false)
+	choice.add_theme_font_size_override("font_size", 23)
 	choice.item_selected.connect(
 		func(index: int):
 			scenario = SCENARIOS[index]
 			_refresh()
 	)
 	panel.add_child(choice)
-	description.custom_minimum_size = Vector2(480, 78)
+	description.custom_minimum_size = Vector2(436, 88)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	description.modulate = Color(.84, .88, .79)
+	description.add_theme_font_size_override("font_size", 18)
+	description.modulate = Color("e3e7d5")
 	panel.add_child(description)
 	start_button.text = "Новая игра"
-	start_button.custom_minimum_size.y = 44
+	start_button.custom_minimum_size.y = 50
+	_style(start_button, true)
 	start_button.pressed.connect(func(): begin(false))
 	panel.add_child(start_button)
 	continue_button.text = "Продолжить"
-	continue_button.custom_minimum_size.y = 44
+	continue_button.custom_minimum_size.y = 50
+	_style(continue_button, false)
 	continue_button.pressed.connect(func(): begin(true))
 	panel.add_child(continue_button)
 	var exit_button := Button.new()
 	exit_button.text = "Выйти"
-	exit_button.custom_minimum_size.y = 40
+	exit_button.custom_minimum_size.y = 42
+	exit_button.flat = true
+	exit_button.add_theme_font_size_override("font_size", 18)
 	exit_button.pressed.connect(func(): get_tree().quit())
 	panel.add_child(exit_button)
 	_refresh()
 	for arg in OS.get_cmdline_user_args():
-		if (
-			arg.begins_with("--scenario=")
-			and arg.trim_prefix("--scenario=") in SCENARIOS
-		):
+		if arg.begins_with("--scenario=") and arg.trim_prefix("--scenario=") in SCENARIOS:
 			scenario = arg.trim_prefix("--scenario=")
 			begin.call_deferred(false)
 
 
+static func _style(button: Button, primary: bool) -> void:
+	var base := StyleBoxFlat.new()
+	base.bg_color = Color("e3dfa6") if primary else Color("203c35dd")
+	base.set_corner_radius_all(5)
+	base.content_margin_left = 18
+	base.content_margin_right = 18
+	var hover := base.duplicate()
+	hover.bg_color = Color("fff2bd") if primary else Color("385849")
+	var pressed := base.duplicate()
+	pressed.bg_color = Color("c2c993") if primary else Color("142c25")
+	var disabled := base.duplicate()
+	disabled.bg_color = Color("19312c99")
+	button.add_theme_stylebox_override("normal", base)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("disabled", disabled)
+	button.add_theme_font_size_override("font_size", 19)
+	for key in [
+		"font_color",
+		"font_hover_color",
+		"font_pressed_color",
+		"font_focus_color",
+		"font_hover_pressed_color"
+	]:
+		button.add_theme_color_override(key, Color("172c25") if primary else Color("fff9e7"))
+
+
 func _refresh() -> void:
-	description.text = (
-		"Обеднённая долина с редкими островками жизни. Помоги растениям закрепиться, задержи воду и наблюдай за восстановлением."
-		if scenario == "wasteland"
-		else "Знакомый лес, ручей, ключ и заболоченная низина. Исследуй связи экосистемы и пробуй небольшие вмешательства."
-	)
-	if scenario == "floodplain":
-		description.text = "Низкий лесистый берег. Оставь ручей бобрам и посмотри, куда доберётся вода."
+	background.texture = load("res://art/menu/%s.png" % scenario)
+	description.text = {
+		"wasteland":
+		"На открытых склонах почти не осталось леса. Задержи воду и помоги первым растениям прижиться.",
+		"valley":
+		"Пройдись от ключа в овраге до низинного болота. Посмотри, как меняется лес в разные сезоны.",
+		"floodplain":
+		"На низком берегу поселилась семья бобров. Проследи, куда пойдёт вода, когда они перегородят ручей.",
+	}[scenario]
 	continue_button.disabled = not FileAccess.file_exists(ForestScenarios.save_path(scenario))
 
 
@@ -122,6 +145,7 @@ func begin(resume: bool) -> void:
 	if loading:
 		return
 	loading = true
+	choice.disabled = true
 	get_tree().set_meta(&"forest_last_scenario", scenario)
 	get_tree().set_meta(&"forest_scenario", scenario)
 	get_tree().set_meta(&"forest_resume", resume)

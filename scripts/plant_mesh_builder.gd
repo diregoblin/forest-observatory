@@ -37,7 +37,12 @@ static func build(definition: ForestPlantDefinition, low_detail := false) -> Arr
 			var rotation := (
 				Basis(Vector3.UP, angle) * Basis.from_euler(module.rotation_degrees * PI / 180.0)
 			)
-			var transform := Transform3D(whorl * rotation.scaled(scale_v), whorl * offset)
+			# Leaf dimensions are local to the blade. Scaling the rotated
+			# whorl in parent axes turns a narrow blade into a broad fan.
+			var basis := rotation.scaled(scale_v)
+			if module.shape == "leaf_card":
+				basis = rotation * Basis.from_scale(scale_v)
+			var transform := Transform3D(whorl * basis, whorl * offset)
 			var color := module.color
 			color.a = 0.0 if module.foliage else 1.0  # Geometry tag, not transparency.
 			surface.set_uv(

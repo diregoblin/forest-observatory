@@ -1,6 +1,7 @@
 class_name ForestObserverCamera
 extends Camera3D
 
+signal walked(ground_point: Vector3, distance: float, fast: bool)
 signal walking_changed(enabled: bool)
 
 const EYE_HEIGHT := 1.7
@@ -115,6 +116,7 @@ func move_input(axes: Vector3, fast: bool, dt: float) -> void:
 		# Short samples cannot leap through a bank after a slow frame.
 		var pieces := maxi(1, ceili(distance / .2))
 		var step := direction * distance / pieces
+		var start := position
 		for piece in pieces:
 			var candidate := _walk_candidate(position + step)
 			if candidate == position:
@@ -123,6 +125,9 @@ func move_input(axes: Vector3, fast: bool, dt: float) -> void:
 				position = candidate
 				candidate = _walk_candidate(position + Vector3(0, 0, step.z))
 			position = candidate
+		var travel := Vector2(position.x - start.x, position.z - start.z).length()
+		if travel > .00001:
+			walked.emit(position - Vector3.UP * EYE_HEIGHT, travel, fast)
 	else:
 		direction = (
 			(global_basis.x * axes.x + global_basis.z * axes.z + Vector3.UP * axes.y).limit_length()

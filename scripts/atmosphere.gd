@@ -50,6 +50,8 @@ func configure(world_extent_m := 0.0, clouds: ForestCloudField = null) -> void:
 	world_env.fog_density = .00065
 	world_env.fog_sky_affect = .6
 	world_env.ssao_enabled = RenderingServer.get_current_rendering_method() == "forward_plus"
+	world_env.ssr_enabled = world_env.ssao_enabled
+	world_env.ssr_max_steps = 96
 	world_env.ssao_intensity = 1.5
 	world_env.ssao_radius = 2.0
 	world_env.glow_enabled = true

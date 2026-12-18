@@ -108,7 +108,24 @@ func build(
 	rock.radius = 1
 	rock.height = 2
 	rock.is_hemisphere = false
-	rock_batch = _instance_group(rock, rocks, Color(.42, .43, .36), 0)
+	# One chipped, asymmetrical volume. Preserve the buried rim, shared
+	# instancing, deterministic placement and rotation of all boulders.
+	var stone := SurfaceTool.new()
+	stone.create_from(rock, 0)
+	var arrays := stone.commit_to_arrays()
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for i in points.size():
+		var v := points[i]
+		var plane := .77 + .16 * v.z - .22 * v.x
+		v.y = minf(plane, v.y * (1.0 + .13 * sin(8 * v.x - 3 * v.z)))
+		v.x *= 1.0 - .12 * maxf(0, v.y) * (1.0 + sin(6 * v.z))
+		points[i] = v
+	arrays[Mesh.ARRAY_VERTEX] = points
+	var chipped := ArrayMesh.new()
+	chipped.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	stone.create_from(chipped, 0)
+	stone.generate_normals()
+	rock_batch = _instance_group(stone.commit(), rocks, Color(.43, .43, .4), 0)
 
 
 # Meshes, triangle indices and decoded atlases belong to the immutable species

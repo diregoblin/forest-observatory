@@ -40,6 +40,7 @@ var vegetation := ForestVegetation.new()
 var water_view := ForestWaterView.new()
 var turf_cards = preload("res://scripts/turf_cards.gd").new()
 var atmosphere := ForestAtmosphere.new()
+var soundscape := preload("res://scripts/soundscape.gd").new()
 var wind_audio := ForestWindAudio.new()
 var painterly_style = preload("res://scripts/painterly_style.gd").new()
 var hud := ForestHud.new()
@@ -183,6 +184,8 @@ func _ready() -> void:
 	terrain.configure_bank_display(water_view)
 	add_child(turf_cards)
 	turf_cards.configure(terrain, camera, vegetation, water_view, painterly_style)
+	add_child(soundscape)
+	soundscape.configure(camera, water_view, vegetation.wind, DisplayServer.get_name() != "headless")
 	add_child(speaker_marker)
 	speaker_marker.text = "♫ Динамик"
 	speaker_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -317,7 +320,14 @@ func _ready() -> void:
 
 
 func _process(dt: float) -> void:
+	var quiet := paused or timelapse_active
+	soundscape.update(
+		dt, quiet, atmosphere.cloud_deck.liquid_image,
+		atmosphere.displayed_weather.get("snow_water_m", 0.0), speaker_marker
+	)
+	habitat_view.sound.stream_paused = quiet
 	if timelapse_active:
+		wind_audio.update(dt, true)
 		_process_timelapse(dt)
 		return
 	var frame_started := Time.get_ticks_usec()
@@ -344,6 +354,8 @@ func _process(dt: float) -> void:
 		if not paused:
 			ecology_clock.request(dt * sim_speed)
 		_advance_presentation(dt)
+		if not paused:
+			water_view.track_swimmers(animals_view.displayed_swimmers, camera.position)
 		if model_work_active:
 			speed_window_wall += dt
 			# The worker exclusively owns all models until the coupled tick completes.
@@ -358,6 +370,8 @@ func _process(dt: float) -> void:
 	atmosphere.set_season(_display_climate())
 	if not threaded:
 		animals_view.refresh(clampf(ecology_clock.pending_s / settings.ecology_step_s, 0, 1))
+		if not paused:
+			water_view.track_swimmers(animals_view.displayed_swimmers, camera.position)
 		habitat_view.play_alarm_frame(
 			animals_view.captured_frame,
 			ecology_clock.elapsed_s + minf(ecology_clock.pending_s, settings.ecology_step_s),
@@ -1148,6 +1162,9 @@ func _restore_world(state: Dictionary) -> bool:
 		vegetation._apply_fall_pose(id, vegetation.treefall.pose(saved_falls[id]))
 	fungi.sync_fields()
 	fungi_view.refresh()
+	soundscape.reset()
+	habitat_view.sound.stop()
+	habitat_view.last_sound_s = -10.0
 	# Swimmers and restored geometry must use the newly submitted water, even while paused.
 	water_view.refresh(true)
 	_refresh_beaver_structures()

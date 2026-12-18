@@ -63,13 +63,15 @@ void vertex() {
 		vec4 structure = mix(textureLod(understory_previous,uv,0.0),textureLod(understory_current,uv,0.0),ecology_blend);
 		float clump = .5 + .5 * sin(origin.x*.23 + sin(origin.z*.17)*2.0) * cos(origin.z*.21);
 		float open_site = clamp(site.g+site.b,0.0,1.0);
-		float height_m = mix(.16,structure.r,open_site);
-		height_m *= mix(.08,1.17,smoothstep(.18,.75,clump));
+		float height_m = mix(.19,structure.r,open_site);
+		float bunch = .5 + .5*sin(origin.x*1.35 + 1.3*sin(origin.z*.89))
+			*cos(origin.z*1.84 - .6*sin(origin.x*1.17));
+		height_m *= mix(.32,1.25,smoothstep(.12,.74,clump*.68+bunch*.32));
 		height_m = min(height_m,max(.16,structure.a));
 		height_m *= mix(.25,1.0,ground_greenness);
 		VERTEX.y *= height_m / .4;
-		VERTEX.xz *= mix(.9,1.8,open_site);
-		turf *= mix(.2,1.0,smoothstep(.08,.8,clump));
+		VERTEX.xz *= mix(1.2,2.0,open_site);
+		turf = min(1.0, turf * mix(.46,1.78,smoothstep(.08,.79,clump*.45 + bunch*.55)));
 	}
 	grass_height_fraction = 1.0-UV.y;
 	grass_senescent = smoothstep(.68,.98,rank);
@@ -88,7 +90,7 @@ void fragment() {
 	NORMAL = normalize(mix(NORMAL,ground_normal,root_weight));
 	vec4 blade = texture(tuft,UV);
 	if (geometric_blades) {
-		vec3 green = mix(vec3(.07,.13,.025),vec3(.26,.36,.095),grass_height_fraction);
+		vec3 green = mix(vec3(.038,.085,.026),vec3(.34,.47,.114),grass_height_fraction);
 		green = mix(green,vec3(.34,.29,.12),grass_senescent*.7);
 		blade = vec4(green,1.0);
 	}

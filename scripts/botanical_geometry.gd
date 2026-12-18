@@ -42,7 +42,7 @@ static func append(
 				_compound(
 					surface,
 					m,
-					pose * Transform3D(tilt.scaled(size), anchor),
+					pose * Transform3D(tilt * Basis.from_scale(size), anchor),
 					Color(m.leaf_color, 0),
 					low
 				)
@@ -149,6 +149,9 @@ static func _compound(
 static func _card(
 	s: SurfaceTool, pose: Transform3D, color: Color, curve: float, fold: float, low: bool
 ) -> void:
+	# Transverse fold is measured relative to blade width. Curve is
+	# longitudinal and stays proportional to length.
+	fold *= pose.basis.x.length() / maxf(.00001, pose.basis.y.length())
 	var steps := 1 if low else (5 if pose.basis.z.length() > .45 else 2)
 	for j in steps:
 		for side in [-1, 1]:
