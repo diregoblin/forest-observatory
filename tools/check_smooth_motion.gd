@@ -141,7 +141,10 @@ func _run() -> void:
 		# Show a bank boulder from opposite sides.
 		var rock: MultiMeshInstance3D = scene.vegetation.rock_batch
 		var rock_id := -1
-		for k in 400:
+		var count := rock.multimesh.visible_instance_count
+		if count < 0:
+			count = rock.multimesh.instance_count
+		for k in mini(400,count):
 			var candidate: Transform3D = rock.multimesh.get_instance_transform(k)
 			var pos := candidate.origin
 			var distance: float = absf(pos.x - scene.land.channel_x(pos.z))

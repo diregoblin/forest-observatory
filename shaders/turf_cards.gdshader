@@ -75,7 +75,7 @@ void vertex() {
 	}
 	grass_height_fraction = 1.0-UV.y;
 	grass_senescent = smoothstep(.68,.98,rank);
-	VERTEX *= step(INSTANCE_CUSTOM.r, turf);
+	VERTEX *= step(INSTANCE_CUSTOM.r, turf) * (1.0 - INSTANCE_CUSTOM.g);
 	VERTEX.y = VERTEX.y * grass_detail - .06 * (1.0 - grass_detail);
 	NORMAL = normalize(mix(vec3(0,1,0),NORMAL,grass_detail));
 	VERTEX = forest_wind_vertex(VERTEX, MODEL_MATRIX, .12, 1.0);

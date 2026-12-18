@@ -3,7 +3,7 @@ extends Node3D
 
 ## Camera-local, world-anchored presentation of the already submitted turf.
 ## No model reads, RNG, food reserves, growth or entries in world saves.
-const TILE_M := 8.0
+const TILE_M := preload("res://scripts/stone_sites.gd").TILE_M
 const GRID := 26
 const TILE_RADIUS := 6
 const VIEW_M := 44.0
@@ -16,6 +16,7 @@ var vegetation: ForestVegetation
 var water_view: ForestWaterView
 var style: Node
 var patches := {}
+var patch_versions := {}
 var tile_offsets: Array[Vector2i] = []
 var card_mesh: ArrayMesh
 var detail_meshes: Array[ArrayMesh] = []
@@ -115,9 +116,11 @@ func _process(_dt: float) -> void:
 	)
 	for key in patches.keys():
 		var distance_sq := _tile_distance_squared(key)
-		if distance_sq > VIEW_M * VIEW_M:
+		var revision: int = vegetation.stones.revisions.get(key, 0)
+		if distance_sq > VIEW_M * VIEW_M or patch_versions.get(key, 0) != revision:
 			patches[key].queue_free()
 			patches.erase(key)
+			patch_versions.erase(key)
 		else:
 			var level := (
 				2 if distance_sq >= FAR_M * FAR_M else (1 if distance_sq >= MID_M * MID_M else 0)
@@ -132,6 +135,7 @@ func _process(_dt: float) -> void:
 		var key := center + offset
 		if not patches.has(key) and _tile_in_range(key):
 			patches[key] = _patch(key)
+			patch_versions[key] = vegetation.stones.revisions.get(key, 0)
 			built += 1
 			if built == 3:
 				break
@@ -158,6 +162,7 @@ func _patch(key: Vector2i) -> MultiMeshInstance3D:
 	mm.instance_count = GRID * GRID
 	var random := RandomNumberGenerator.new()
 	random.seed = hash(Vector3i(key.x, key.y, 20261102))
+	var masks: Array = vegetation.stones.by_tile.get(key, [])
 	var bounds := AABB()
 	for z in GRID:
 		for x in GRID:
@@ -175,7 +180,9 @@ func _patch(key: Vector2i) -> MultiMeshInstance3D:
 			mm.set_instance_transform(slot, pose)
 			var shade := random.randf_range(.85, 1.12)
 			mm.set_instance_color(slot, Color(shade, shade, shade, 1))
-			mm.set_instance_custom_data(slot, Color(random.randf(), 0, 0, 0))
+			# Keep every draw from the seeded sequence, even under a boulder.
+			var buried := not masks.is_empty() and vegetation.stones.contains(point, masks)
+			mm.set_instance_custom_data(slot, Color(random.randf(), float(buried), 0, 0))
 			bounds = AABB(point, Vector3.ONE * .01) if slot == 0 else bounds.expand(point)
 	mm.custom_aabb = bounds.grow(3.6)
 	node.multimesh = mm

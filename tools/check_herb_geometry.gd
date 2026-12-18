@@ -7,6 +7,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_check_card_axes()
+	_check_stones()
 	var settings: ForestSettings = load("res://data/forest.tres")
 	var records := []
 	for definition in settings.plants:
@@ -99,3 +100,26 @@ static func _check_card_axes() -> void:
 		print("CARD_AXES ", bounds)
 		assert(absf(bounds.size.x - 1.01) < .001 and absf(bounds.size.z - 1.01) < .001)
 		assert(absf(bounds.position.y + .0014) < .0001)
+
+
+static func _check_stones() -> void:
+	# A tilted oblong straddles a tile boundary. Outside its narrow side
+	# grass should still grow, even inside the long-axis bounding circle.
+	var pose := Transform3D(
+		Basis(Vector3.RIGHT, .22) * Basis.from_scale(Vector3(2, .4, .6)), Vector3(8, 0, 4)
+	)
+	var stones := preload("res://scripts/stone_sites.gd").new([pose])
+	for side in [-1, 1]:
+		var root := pose * Vector3(.95 * side, 0, 0)
+		var key := Vector2i(floori(root.x / stones.TILE_M), 0)
+		var masks: Array = stones.by_tile[key]
+		assert(stones.contains(root, masks))
+		assert(not stones.contains(Vector3(8 + .1 * side, 0, 5.4), masks))
+	var planted := stones.reserve(PackedVector3Array([pose.origin]))
+	assert(planted and stones.blocked.has(0))
+	for tile in [Vector2i(0, 0), Vector2i(1, 0)]:
+		assert(stones.revisions[tile] == 1)
+		assert(not stones.contains(pose.origin, stones.by_tile[tile]))
+	var restored := stones.reserve(PackedVector3Array([Vector3(9, 0, 6)]), true)
+	assert(restored and stones.blocked.is_empty())
+	assert(stones.contains(pose.origin, stones.by_tile[Vector2i(1, 0)]))

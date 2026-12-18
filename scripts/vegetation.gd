@@ -6,6 +6,10 @@ const BATCH_GRID := 8
 const LOW_BATCH_GRID := 16
 
 var rock_batch: MultiMeshInstance3D
+const StoneSites := preload("res://scripts/stone_sites.gd")
+var stones: StoneSites
+var rock_colours := PackedColorArray()
+var rock_poses: Array[Transform3D] = []
 var land: ForestLandscape
 var water: ForestWatershed
 var groundcover: ForestGroundcover
@@ -63,7 +67,7 @@ func build(
 		impostor_manifest = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
 	_build_species_geometry()
 	_rebuild_membership()
-	var rocks: Array[Transform3D] = []
+	rock_poses.clear()
 	for i in 550:
 		var z := rng.randf_range(10, settings.extent - 10)
 		var x := (
@@ -101,7 +105,7 @@ func build(
 				height_sampler.call(p) if height_sampler.is_valid() else land.height_at(p.x, p.z)
 			)
 			center_y = minf(center_y, height - rim.y - .06)
-		rocks.append(Transform3D(basis, Vector3(x, center_y, z)))
+		rock_poses.append(Transform3D(basis, Vector3(x, center_y, z)))
 	var rock := SphereMesh.new()
 	rock.radial_segments = 16
 	rock.rings = 8
@@ -125,7 +129,25 @@ func build(
 	chipped.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	stone.create_from(chipped, 0)
 	stone.generate_normals()
-	rock_batch = _instance_group(stone.commit(), rocks, Color(.43, .43, .4), 0)
+	rock_batch = _instance_group(stone.commit(), rock_poses, Color(.43, .43, .4), 0)
+	stones = StoneSites.new(rock_poses)
+	rock_colours.resize(rock_poses.size())
+	for i in rock_poses.size():
+		rock_colours[i] = rock_batch.multimesh.get_instance_color(i)
+	_reserve_plant_sites()
+
+
+func _reserve_plant_sites(restore := false) -> void:
+	if not stones.reserve(trees.positions, restore):
+		return
+	var slot := 0
+	var mm := rock_batch.multimesh
+	for i in rock_poses.size():
+		if not stones.blocked.has(i):
+			mm.set_instance_transform(slot, rock_poses[i])
+			mm.set_instance_color(slot, rock_colours[i])
+			slot += 1
+	mm.visible_instance_count = slot
 
 
 # Meshes, triangle indices and decoded atlases belong to the immutable species
@@ -158,6 +180,7 @@ func _build_species_geometry() -> void:
 ## After a successful restore, poses and picking caches are stale. Batch membership
 ## depends only on each stable ID's species + tile, not on clock, size or reserves.
 func restore_population() -> void:
+	_reserve_plant_sites(true)
 	if member_groups.size() == trees.species.size():
 		var same_members := true
 		for i in trees.species.size():
@@ -404,6 +427,8 @@ func refresh_trees(climate: Dictionary) -> void:
 
 
 func _sync_membership() -> void:
+	if stones != null and stones.examined != trees.positions.size():
+		_reserve_plant_sites()
 	if membership_count < 0:
 		_rebuild_membership()
 	var changed := membership_count != trees.species.size()
